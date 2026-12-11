@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bar Replay Studio</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 10px 16px; background: #161b22; border-bottom: 1px solid #30363d;
+    }
+    input, select, button {
+      background: #0d1117; color: #e6edf3; border: 1px solid #30363d;
+      padding: 6px 10px; border-radius: 6px; font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 500; transition: 0.15s; }
+    button:hover { background: #21262d; border-color: #8b949e; }
+    button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+    button.primary:hover { background: #2ea043; }
+    button.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
+
+    .divider { width: 1px; height: 22px; background: #30363d; }
+    #status { font-size: 12px; color: #8b949e; margin-left: auto; }
+    
+    #charts-wrapper { display: flex; flex-direction: column; flex: 1; width: 100%; }
+    #price-chart { flex: 3; width: 100%; }
+    #rsi-chart { flex: 1; width: 100%; border-top: 1px solid #30363d; }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <!-- Symbol & Timeframe -->
+    <input type="text" id="symbolInput" value="RELIANCE.NS" placeholder="e.g. HDFCBANK.NS" style="width: 130px;" />
+    <select id="intervalSelect">
+      <option value="15m">15m</option>
+      <option value="1h" selected>1H</option>
+      <option value="1d">1D</option>
+    </select>
+    <button class="primary" onclick="loadChartData()">Load Data</button>
+
+    <div class="divider"></div>
+
+    <!-- Cutoff Selection -->
+    <input type="datetime-local" id="cutoffInput" title="Select replay start time" />
+    <button onclick="applyCutoffInput()">Jump to Time</button>
+    <button id="cutModeBtn" onclick="toggleCutMode()">✂️ Click Chart to Cut</button>
+
+    <div class="divider"></div>
+
+    <!-- Replay Playback -->
+    <button id="playBtn" onclick="togglePlay()">▶ Play</button>
+    <button onclick="stepForward()" title="Right Arrow Key">⏭ Step</button>
+    <select id="speedSelect">
+      <option value="1000">1x (1s)</option>
+      <option value="500" selected>2x (0.5s)</option>
+      <option value="200">5x (0.2s)</option>
+      <option value="100">10x (0.1s)</option>
+    </select>
+    <button onclick="resetFullChart()">Reset All</button>
+
+    <span id="status">Ready</span>
+  </div>
+
+  <div id="charts-wrapper">
+    <div id="price-chart"></div>
+    <div id="rsi-chart"></div>
+  </div>
+
+  <script>
+    // REPLACE THIS WITH YOUR CLOUDFLARE WORKER URL
+    const WORKER_URL = "https://replay-data-api.YOUR-SUBDOMAIN.workers.dev";
+
+    let fullCandles = [];
+    let fullEma20 = [];
+    let fullRsi14 = [];
+    let currentIndex = 0;
+    let playTimer = null;
+    let isCutMode = false;
+
+    // 1. Initialize Main Price Chart
+    const priceContainer = document.getElementById("price-chart");
+    const priceChart = LightweightCharts.createChart(priceContainer, {
+      layout: { background: { color: "#0d1117" }, textColor: "#c9d1d9" },
+      grid: { vertLines: { color: "#161b22" }, horzLines: { color: "#161b22" } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#30363d" },
+      rightPriceScale: { borderColor: "#30363d" },
+    });
+
+    // White bullish candles & hollow/dark bearish candles
+    const candleSeries = priceChart.addCandlestickSeries({
+      upColor: "#ffffff",
+      downColor: "#0d1117",
+      borderUpColor: "#ffffff",
+      borderDownColor: "#8b949e",
+      wickUpColor: "#ffffff",
+      wickDownColor: "#8b949e",
+    });
+
+    const emaSeries = priceChart.addLineSeries({
+      color: "#58a6ff",
+      lineWidth: 2,
+      title: "EMA 20",
+    });
+
+    // 2. Initialize RSI Subchart
+    const rsiContainer = document.getElementById("rsi-chart");
+    const rsiChart = LightweightCharts.createChart(rsiContainer, {
+      layout: { background: { color: "#0d1117" }, textColor: "#c9d1d9" },
+      grid: { vertLines: { color: "#161b22" }, horzLines: { color: "#161b22" } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#30363d" },
+      rightPriceScale: { borderColor: "#30363d" },
+    });
+
+    const rsiSeries = rsiChart.addLineSeries({
+      color: "#d2a8ff",
+      lineWidth: 2,
+      title: "RSI 14",
+    });
+
+    // RSI 70 / 50 / 30 Reference Lines
+    [70, 50, 30].forEach(level => {
+      rsiSeries.createPriceLine({
+        price: level,
+        color: level === 50 ? "#484f58" : "#6e7681",
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+      });
+    });
+
+    // Sync time scales between Price and RSI charts
+    priceChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (range) rsiChart.timeScale().setVisibleLogicalRange(range);
+    });
+    rsiChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+      if (range) priceChart.timeScale().setVisibleLogicalRange(range);
+    });
+
+    // Handle Click-to-Cut on Chart
+    priceChart.subscribeClick(param => {
+      if (!isCutMode || !param.time) return;
+      const idx = fullCandles.findIndex(c => c.time >= param.time);
+      if (idx > 0) {
+        sliceToIndex(idx);
+        toggleCutMode(false);
+      }
+    });
+
+    // 3. Indicator Calculations (EMA & Wilder's RSI)
+    function calculateEMA(candles, period) {
+      const k = 2 / (period + 1);
+      let ema = candles[0].close;
+      return candles.map((c, i) => {
+        if (i > 0) ema = c.close * k + ema * (1 - k);
+        return { time: c.time, value: Number(ema.toFixed(2)) };
+      });
+    }
+
+    function calculateRSI(candles, period = 14) {
+      const rsiData = [];
+      let avgGain = 0, avgLoss = 0;
+
+      for (let i = 1; i < candles.length; i++) {
+        const diff = candles[i].close - candles[i - 1].close;
+        const gain = diff > 0 ? diff : 0;
+        const loss = diff < 0 ? -diff : 0;
+
+        if (i <= period) {
+          avgGain += gain / period;
+          avgLoss += loss / period;
+          if (i === period) {
+            const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+            rsiData.push({ time: candles[i].time, value: Number((100 - 100 / (1 + rs)).toFixed(2)) });
+          }
+        } else {
+          avgGain = (avgGain * (period - 1) + gain) / period;
+          avgLoss = (avgLoss * (period - 1) + loss) / period;
+          const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+          rsiData.push({ time: candles[i].time, value: Number((100 - 100 / (1 + rs)).toFixed(2)) });
+        }
+      }
+      return rsiData;
+    }
+
+    // 4. Fetch Data & Populate Chart
+    async function loadChartData() {
+      pauseReplay();
+      const symbol = document.getElementById("symbolInput").value.trim().toUpperCase();
+      const interval = document.getElementById("intervalSelect").value;
+      const statusEl = document.getElementById("status");
+
+      statusEl.textContent = `Loading ${symbol} (${interval})...`;
+
+      try {
+        const res = await fetch(`${WORKER_URL}/?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        fullCandles = data.candles;
+        fullEma20 = calculateEMA(fullCandles, 20);
+        fullRsi14 = calculateRSI(fullCandles, 14);
+
+        resetFullChart();
+        statusEl.textContent = `Loaded ${fullCandles.length} bars for ${data.symbol}`;
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    // 5. Replay Engine Functions
+    function sliceToIndex(idx) {
+      pauseReplay();
+      currentIndex = idx;
+
+      const visibleCandles = fullCandles.slice(0, currentIndex);
+      const cutoffTime = visibleCandles[visibleCandles.length - 1]?.time || 0;
+
+      candleSeries.setData(visibleCandles);
+      emaSeries.setData(fullEma20.filter(d => d.time <= cutoffTime));
+      rsiSeries.setData(fullRsi14.filter(d => d.time <= cutoffTime));
+
+      updateStatusBar();
+    }
+
+    function applyCutoffInput() {
+      const val = document.getElementById("cutoffInput").value;
+      if (!val || !fullCandles.length) return;
+      // Convert local input string to match our IST-shifted candle timestamps
+      const targetUnix = Math.floor(new Date(val + "Z").getTime() / 1000);
+      const idx = fullCandles.findIndex(c => c.time >= targetUnix);
+      if (idx > 0) sliceToIndex(idx);
+    }
+
+    function stepForward() {
+      if (currentIndex >= fullCandles.length) {
+        pauseReplay();
+        return;
+      }
+      const nextCandle = fullCandles[currentIndex];
+      candleSeries.update(nextCandle);
+
+      const nextEma = fullEma20.find(d => d.time === nextCandle.time);
+      if (nextEma) emaSeries.update(nextEma);
+
+      const nextRsi = fullRsi14.find(d => d.time === nextCandle.time);
+      if (nextRsi) rsiSeries.update(nextRsi);
+
+      currentIndex++;
+      updateStatusBar();
+    }
+
+    function togglePlay() {
+      if (playTimer) {
+        pauseReplay();
+      } else {
+        const speed = Number(document.getElementById("speedSelect").value);
+        document.getElementById("playBtn").textContent = "⏸ Pause";
+        playTimer = setInterval(stepForward, speed);
+      }
+    }
+
+    function pauseReplay() {
+      clearInterval(playTimer);
+      playTimer = null;
+      document.getElementById("playBtn").textContent = "▶ Play";
+    }
+
+    function resetFullChart() {
+      if (!fullCandles.length) return;
+      sliceToIndex(fullCandles.length);
+      priceChart.timeScale().fitContent();
+    }
+
+    function toggleCutMode(forceState) {
+      isCutMode = forceState !== undefined ? forceState : !isCutMode;
+      const btn = document.getElementById("cutModeBtn");
+      btn.classList.toggle("active", isCutMode);
+      priceContainer.style.cursor = isCutMode ? "crosshair" : "default";
+    }
+
+    function updateStatusBar() {
+      const activeCandle = fullCandles[currentIndex - 1];
+      if (!activeCandle) return;
+      const dt = new Date(activeCandle.time * 1000).toISOString().replace("T", " ").slice(0, 16);
+      document.getElementById("status").textContent = `Bar ${currentIndex}/${fullCandles.length} | ${dt} IST`;
+    }
+
+    // Keyboard shortcut: Right Arrow to step forward
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight" && document.activeElement.tagName !== "INPUT") {
+        stepForward();
+      }
+    });
+
+    // Resize charts smoothly
+    window.addEventListener("resize", () => {
+      priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
+      rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
+    });
+  </script>
+</body>
+</html>
