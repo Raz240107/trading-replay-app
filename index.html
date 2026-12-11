@@ -19,7 +19,7 @@
     }
     .search-box input {
       background: transparent; border: none; color: #fff; font-weight: 600;
-      width: 120px; outline: none; text-transform: uppercase;
+      width: 130px; outline: none; text-transform: uppercase;
     }
     .tf-group { display: flex; gap: 2px; }
     .tf-btn {
@@ -82,7 +82,15 @@
 
   <div class="topbar">
     <div class="search-box">
-      <input type="text" id="symbolInput" value="ADANIENSOL" placeholder="e.g. RELIANCE" onkeydown="if(event.key==='Enter') loadChartData()" />
+      <input
+        type="text"
+        id="symbolInput"
+        list="symbolSuggestions"
+        value="ADANIENSOL"
+        placeholder="e.g. HSCL"
+        onkeydown="if(event.key==='Enter') loadChartData()"
+      />
+      <datalist id="symbolSuggestions"></datalist>
       <button style="border:none; background:transparent; padding:2px 6px;" onclick="loadChartData()">🔍</button>
     </div>
 
@@ -158,6 +166,17 @@
       "DEEPAKFERT", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL"
     ];
 
+    const SYMBOL_ALIASES = {
+      HIMADRI: "HSCL",
+      HIMADRICHEM: "HSCL",
+      HIMADRISPECIALITY: "HSCL",
+    };
+
+    const SUGGESTED_SYMBOLS = Array.from(new Set([
+      ...WATCHLIST,
+      "HSCL", "INFY", "WIPRO", "ICICIBANK", "SBIN", "TATAMOTORS", "LT", "SUNPHARMA"
+    ]));
+
     let activeInterval = "1d";
     let fullCandles = [];
     let fullEma9 = [], fullEma21 = [], fullEma200 = [];
@@ -169,13 +188,27 @@
     let position = null;
     let realizedPnl = 0;
 
+    function resolveTickerCode(raw) {
+      let s = raw.trim().toUpperCase().replace(/\.NS$/, "");
+      if (!s) return "ADANIENSOL";
+      if (SYMBOL_ALIASES[s]) return SYMBOL_ALIASES[s];
+      return s;
+    }
+
     function normalizeSymbol(raw) {
-      const s = raw.trim().toUpperCase();
-      if (!s) return "ADANIENSOL.NS";
+      const s = resolveTickerCode(raw);
       if (s.startsWith("^") || s.includes(".")) return s;
       if (s === "NIFTY") return "^NSEI";
       if (s === "BANKNIFTY") return "^NSEBANK";
       return `${s}.NS`;
+    }
+
+    function populateSuggestions() {
+      const aliasKeys = Object.keys(SYMBOL_ALIASES);
+      const allOptions = Array.from(new Set([...SUGGESTED_SYMBOLS, ...aliasKeys]));
+      document.getElementById("symbolSuggestions").innerHTML = allOptions
+        .map(sym => `<option value="${sym}"></option>`)
+        .join("");
     }
 
     function renderWatchlist(activeRaw) {
@@ -332,16 +365,18 @@
       return "60d";
     }
 
-    async function loadChartData() {
-      pauseReplay();
-      const rawInput = document.getElementById("symbolInput").value.trim().toUpperCase() || "ADANIENSOL";
-      const symbol = normalizeSymbol(rawInput);
-      const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
-      const range = getRangeForInterval(fetchInterval);
-      const statusEl = document.getElementById("status");
-
-      renderWatchlist(rawInput.replace(".NS", ""));
-      statusEl.textContent = `Loading ${symbol} (${activeInterval.toUpperCase()}) online...`;
+    function clearChartState(displaySymbol) {
+      fullCandles = [];
+      fullEma9 = [];
+      fullEma21 = [];
+      fullEma200 = [];
+      fullVol = [];
+      fullVolSma = [];
+      fullRsi14 = [];
+      fullRsiSma = [];
+      currentIndex = 0;
+      position = null;
+      realizedPnl = 0;
 
       candleSeries.setData([]);
       ema9Series.setData([]);
@@ -351,6 +386,35 @@
       volSmaSeries.setData([]);
       rsiSeries.setData([]);
       rsiSmaSeries.setData([]);
+
+      document.getElementById("hudSymbol").textContent = `${displaySymbol} · ${activeInterval.toUpperCase()} · NSE`;
+      document.getElementById("hudOhlc").textContent = "O— H— L— C—";
+      document.getElementById("btnBuy").textContent = "BUY @ —";
+      document.getElementById("btnSell").textContent = "SELL @ —";
+      document.getElementById("valEma9").textContent = "—";
+      document.getElementById("valEma21").textContent = "—";
+      document.getElementById("valEma200").textContent = "—";
+      document.getElementById("valRsi").textContent = "—";
+      document.getElementById("valRsiSma").textContent = "—";
+      document.getElementById("pnlDisplay").innerHTML = 'Pos: <b>Flat</b> | P&amp;L: <span class="pos">0.00</span>';
+    }
+
+    async function loadChartData() {
+      pauseReplay();
+      const inputEl = document.getElementById("symbolInput");
+      const rawInput = inputEl.value.trim().toUpperCase() || "ADANIENSOL";
+      const resolvedTicker = resolveTickerCode(rawInput);
+      inputEl.value = resolvedTicker;
+
+      const symbol = normalizeSymbol(resolvedTicker);
+      const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
+      const range = getRangeForInterval(fetchInterval);
+      const statusEl = document.getElementById("status");
+
+      renderWatchlist(resolvedTicker);
+      statusEl.textContent = `Loading ${symbol} (${activeInterval.toUpperCase()}) online...`;
+
+      clearChartState(resolvedTicker);
 
       try {
         const res = await fetch(`${WORKER_URL}/?symbol=${encodeURIComponent(symbol)}&interval=${fetchInterval}&range=${range}`);
@@ -374,12 +438,13 @@
 
         position = null;
         realizedPnl = 0;
-        document.getElementById("hudSymbol").textContent = `${rawInput.replace(".NS", "")} · ${activeInterval.toUpperCase()} · NSE`;
+        document.getElementById("hudSymbol").textContent = `${resolvedTicker} · ${activeInterval.toUpperCase()} · NSE`;
 
         resetFullChart();
         const spanNote = (activeInterval === "1h" || activeInterval === "4h") ? " (max ~2y on Yahoo)" : "";
         statusEl.textContent = `Loaded ${fullCandles.length} bars for ${data.symbol}${spanNote}`;
       } catch (err) {
+        clearChartState(resolvedTicker);
         statusEl.textContent = `Error: ${err.message}`;
       }
     }
@@ -527,6 +592,7 @@
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
     });
 
+    populateSuggestions();
     renderWatchlist("ADANIENSOL");
     loadChartData();
   </script>
