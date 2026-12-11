@@ -109,7 +109,7 @@
       background: #0b0e11;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
     .journal-view.hidden { display: none; }
     .journal-header {
@@ -122,6 +122,24 @@
     .journal-title { font-size: 17px; font-weight: 700; color: #fff; }
     .journal-sub { font-size: 12.5px; color: #8b949e; margin-top: 2px; }
     .journal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: #131722;
+      border: 1px solid #2a2e39;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #8b949e;
+    }
 
     .stats-grid {
       display: grid;
@@ -140,6 +158,28 @@
     .stat-label { font-size: 11.5px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.4px; }
     .stat-value { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
     .stat-meta { font-size: 11.5px; color: #8b949e; font-variant-numeric: tabular-nums; }
+
+    .equity-card {
+      background: #131722;
+      border: 1px solid #2a2e39;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .equity-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: #d1d4dc;
+      font-weight: 600;
+    }
+    #equity-chart {
+      width: 100%;
+      height: 190px;
+    }
 
     .table-wrap {
       background: #131722;
@@ -185,6 +225,18 @@
       border-radius: 4px;
       font-size: 11px;
       font-weight: 700;
+    }
+    .del-row-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #8b949e;
+      padding: 2px 6px;
+      font-size: 11.5px;
+    }
+    .del-row-btn:hover {
+      color: #ff7b72;
+      border-color: rgba(248, 81, 73, 0.4);
+      background: rgba(248, 81, 73, 0.12);
     }
     .empty-state {
       padding: 36px 16px;
@@ -257,7 +309,9 @@
         </div>
         <div class="hud-trades">
           <button class="buy" id="btnBuy" onclick="placePaperTrade('LONG')">BUY @ —</button>
-          <input type="number" id="qtyInput" value="1" min="1" style="width:52px; text-align:center;" />
+          <input type="number" id="qtyInput" value="1" min="1" title="Qty" style="width:52px; text-align:center;" />
+          <input type="number" id="slInput" step="0.05" placeholder="SL" title="Optional Stop Loss" style="width:68px; text-align:center;" />
+          <input type="number" id="targetInput" step="0.05" placeholder="Target" title="Optional Target" style="width:68px; text-align:center;" />
           <button class="sell" id="btnSell" onclick="placePaperTrade('SHORT')">SELL @ —</button>
           <button onclick="closePaperPosition()">Flatten</button>
         </div>
@@ -289,19 +343,63 @@
         <div class="journal-sub">All closed trades are saved sequentially in your browser (localStorage) across page refreshes and sessions.</div>
       </div>
       <div class="journal-actions">
-        <select id="filterSideSelect" onchange="renderJournalDashboard()">
-          <option value="ALL">All Sides</option>
-          <option value="LONG">Long Only</option>
-          <option value="SHORT">Short Only</option>
-        </select>
-        <input type="text" id="filterSymbolInput" placeholder="Filter stock..." oninput="renderJournalDashboard()" style="width:130px; text-transform:uppercase;" />
         <button onclick="exportJournalCsv()">⬇ Export CSV</button>
         <button class="danger" onclick="clearJournalHistory()">🗑 Clear History</button>
         <button class="primary" onclick="switchView('chart')">← Back to Chart</button>
       </div>
     </div>
 
+    <div class="filter-bar">
+      <div class="filter-group">
+        <span>Stock:</span>
+        <input type="text" id="filterSymbolInput" placeholder="e.g. HSCL" oninput="renderJournalDashboard()" style="width:115px; text-transform:uppercase;" />
+      </div>
+      <div class="filter-group">
+        <span>Side:</span>
+        <select id="filterSideSelect" onchange="renderJournalDashboard()">
+          <option value="ALL">All Sides</option>
+          <option value="LONG">Long Only</option>
+          <option value="SHORT">Short Only</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <span>TF:</span>
+        <select id="filterTfSelect" onchange="renderJournalDashboard()">
+          <option value="ALL">All TFs</option>
+          <option value="15M">15m</option>
+          <option value="1H">1H</option>
+          <option value="4H">4H</option>
+          <option value="1D">1D</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <span>Outcome:</span>
+        <select id="filterOutcomeSelect" onchange="renderJournalDashboard()">
+          <option value="ALL">All Trades</option>
+          <option value="WIN">Winners (&gt; 0)</option>
+          <option value="LOSS">Losers (&lt; 0)</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <span>From:</span>
+        <input type="date" id="filterFromDate" onchange="renderJournalDashboard()" />
+      </div>
+      <div class="filter-group">
+        <span>To:</span>
+        <input type="date" id="filterToDate" onchange="renderJournalDashboard()" />
+      </div>
+      <button onclick="resetJournalFilters()">Reset Filters</button>
+    </div>
+
     <div class="stats-grid" id="journalStatsGrid"></div>
+
+    <div class="equity-card">
+      <div class="equity-header">
+        <span>Cumulative Realized P&amp;L Curve (By Trade #)</span>
+        <span id="equityCurveNote" style="font-size:11.5px; color:#8b949e; font-weight:400;">—</span>
+      </div>
+      <div id="equity-chart"></div>
+    </div>
 
     <div class="table-wrap">
       <table>
@@ -319,6 +417,7 @@
             <th>Duration</th>
             <th>Entry Time</th>
             <th>Exit Time</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody id="journalTableBody"></tbody>
@@ -358,6 +457,8 @@
     let position = null;
     let realizedPnl = 0;
     let tradeJournal = loadJournalFromStorage();
+    let slPriceLine = null;
+    let targetPriceLine = null;
 
     function loadJournalFromStorage() {
       try {
@@ -481,6 +582,32 @@
     const rsiSeries = rsiChart.addLineSeries({ color: "#d2a8ff", lineWidth: 1.5, priceLineVisible: false });
     const rsiSmaSeries = rsiChart.addLineSeries({ color: "#f2c94c", lineWidth: 1.2, priceLineVisible: false });
 
+    // 4. Journal Equity Curve Chart
+    const equityContainer = document.getElementById("equity-chart");
+    const equityChart = LightweightCharts.createChart(equityContainer, {
+      layout: { background: { color: "#131722" }, textColor: "#c9d1d9" },
+      grid: { vertLines: { color: "#1c2230" }, horzLines: { color: "#1c2230" } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      timeScale: {
+        borderColor: "#2a2e39",
+        tickMarkFormatter: time => `#${time}`,
+      },
+      localization: {
+        timeFormatter: time => `Trade #${time}`,
+      },
+      rightPriceScale: { borderColor: "#2a2e39" },
+    });
+    const equitySeries = equityChart.addBaselineSeries({
+      baseValue: { type: "price", price: 0 },
+      topLineColor: "#3fb950",
+      topFillColor1: "rgba(63, 185, 80, 0.28)",
+      topFillColor2: "rgba(63, 185, 80, 0.03)",
+      bottomLineColor: "#f85149",
+      bottomFillColor1: "rgba(248, 81, 73, 0.03)",
+      bottomFillColor2: "rgba(248, 81, 73, 0.28)",
+      lineWidth: 2,
+    });
+
     [70, 50, 30].forEach(level => {
       rsiSeries.createPriceLine({
         price: level,
@@ -578,6 +705,14 @@
     }
 
     function updateTradeMarker() {
+      if (slPriceLine) {
+        candleSeries.removePriceLine(slPriceLine);
+        slPriceLine = null;
+      }
+      if (targetPriceLine) {
+        candleSeries.removePriceLine(targetPriceLine);
+        targetPriceLine = null;
+      }
       if (!position) {
         candleSeries.setMarkers([]);
         return;
@@ -590,6 +725,26 @@
         shape: isLong ? "arrowUp" : "arrowDown",
         text: `${position.side} @ ${position.entry.toFixed(2)}`,
       }]);
+      if (position.stopLoss !== null) {
+        slPriceLine = candleSeries.createPriceLine({
+          price: position.stopLoss,
+          color: "#f85149",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: "SL",
+        });
+      }
+      if (position.target !== null) {
+        targetPriceLine = candleSeries.createPriceLine({
+          price: position.target,
+          color: "#3fb950",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: "Target",
+        });
+      }
     }
 
     function formatDuration(secondsElapsed) {
@@ -621,7 +776,7 @@
       realizedPnl = 0;
 
       candleSeries.setData([]);
-      candleSeries.setMarkers([]);
+      updateTradeMarker();
       ema9Series.setData([]);
       ema21Series.setData([]);
       ema200Series.setData([]);
@@ -751,6 +906,31 @@
       syncPoint(rsiSmaSeries, fullRsiSma);
 
       currentIndex++;
+      if (position) {
+        if (position.side === "LONG") {
+          if (position.stopLoss !== null && nextCandle.low <= position.stopLoss) {
+            pauseReplay();
+            closePaperPosition(position.stopLoss);
+            return;
+          }
+          if (position.target !== null && nextCandle.high >= position.target) {
+            pauseReplay();
+            closePaperPosition(position.target);
+            return;
+          }
+        } else {
+          if (position.stopLoss !== null && nextCandle.high >= position.stopLoss) {
+            pauseReplay();
+            closePaperPosition(position.stopLoss);
+            return;
+          }
+          if (position.target !== null && nextCandle.low <= position.target) {
+            pauseReplay();
+            closePaperPosition(position.target);
+            return;
+          }
+        }
+      }
       updateStatusBar();
     }
 
@@ -787,12 +967,39 @@
       const c = fullCandles[currentIndex - 1];
       if (!c) return;
       const qty = Math.max(1, Number(document.getElementById("qtyInput").value) || 1);
+      const rawSl = document.getElementById("slInput").value.trim();
+      const rawTarget = document.getElementById("targetInput").value.trim();
+      const stopLoss = rawSl !== "" && Number(rawSl) > 0 ? Number(rawSl) : null;
+      const target = rawTarget !== "" && Number(rawTarget) > 0 ? Number(rawTarget) : null;
+
+      if (side === "LONG") {
+        if (stopLoss !== null && stopLoss >= c.close) {
+          alert(`Stop Loss must be below entry (${c.close.toFixed(2)}) for a LONG trade.`);
+          return;
+        }
+        if (target !== null && target <= c.close) {
+          alert(`Target must be above entry (${c.close.toFixed(2)}) for a LONG trade.`);
+          return;
+        }
+      } else {
+        if (stopLoss !== null && stopLoss <= c.close) {
+          alert(`Stop Loss must be above entry (${c.close.toFixed(2)}) for a SHORT trade.`);
+          return;
+        }
+        if (target !== null && target >= c.close) {
+          alert(`Target must be below entry (${c.close.toFixed(2)}) for a SHORT trade.`);
+          return;
+        }
+      }
+
       if (position && position.side !== side) closePaperPosition();
       if (!position) {
         position = {
           side,
           qty,
           entry: c.close,
+          stopLoss,
+          target,
           entryTime: c.time,
           entryIndex: currentIndex - 1,
           symbol: currentTickerCode,
@@ -803,10 +1010,11 @@
       updateStatusBar();
     }
 
-    function closePaperPosition() {
+    function closePaperPosition(overrideExitPrice = null) {
       const c = fullCandles[currentIndex - 1];
       if (!position || !c) return;
-      const diffPerShare = position.side === "LONG" ? (c.close - position.entry) : (position.entry - c.close);
+      const exitPrice = overrideExitPrice !== null ? Number(overrideExitPrice) : c.close;
+      const diffPerShare = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
       const pnlAmount = Number((diffPerShare * position.qty).toFixed(2));
       const pnlPct = Number((((diffPerShare / position.entry) * 100) || 0).toFixed(2));
       const durationText = formatDuration(c.time - position.entryTime);
@@ -820,7 +1028,7 @@
         side: position.side,
         qty: position.qty,
         entryPrice: Number(position.entry.toFixed(2)),
-        exitPrice: Number(c.close.toFixed(2)),
+        exitPrice: Number(exitPrice.toFixed(2)),
         pnlAmount,
         pnlPct,
         duration: durationText,
@@ -838,22 +1046,77 @@
       }
     }
 
+    function resetJournalFilters() {
+      document.getElementById("filterSymbolInput").value = "";
+      document.getElementById("filterSideSelect").value = "ALL";
+      document.getElementById("filterTfSelect").value = "ALL";
+      document.getElementById("filterOutcomeSelect").value = "ALL";
+      document.getElementById("filterFromDate").value = "";
+      document.getElementById("filterToDate").value = "";
+      renderJournalDashboard();
+    }
+
     function getFilteredJournalTrades() {
       const sideFilter = document.getElementById("filterSideSelect")?.value || "ALL";
+      const tfFilter = document.getElementById("filterTfSelect")?.value || "ALL";
+      const outcomeFilter = document.getElementById("filterOutcomeSelect")?.value || "ALL";
       const symFilter = (document.getElementById("filterSymbolInput")?.value || "").trim().toUpperCase();
+      const fromDate = document.getElementById("filterFromDate")?.value || "";
+      const toDate = document.getElementById("filterToDate")?.value || "";
+
       return tradeJournal.filter(t => {
         if (sideFilter !== "ALL" && t.side !== sideFilter) return false;
+        if (tfFilter !== "ALL" && String(t.timeframe || "").toUpperCase() !== tfFilter) return false;
+        if (outcomeFilter === "WIN" && Number(t.pnlAmount) <= 0) return false;
+        if (outcomeFilter === "LOSS" && Number(t.pnlAmount) >= 0) return false;
         if (symFilter && !String(t.symbol || "").toUpperCase().includes(symFilter)) return false;
+
+        const exitDay = String(t.exitTime || "").slice(0, 10);
+        if (fromDate && exitDay && exitDay < fromDate) return false;
+        if (toDate && exitDay && exitDay > toDate) return false;
         return true;
       });
+    }
+
+    function renderEquityCurve(trades) {
+      equityChart.applyOptions({
+        width: equityContainer.clientWidth,
+        height: equityContainer.clientHeight || 190,
+      });
+
+      const noteEl = document.getElementById("equityCurveNote");
+      if (!trades.length) {
+        equitySeries.setData([{ time: 0, value: 0 }]);
+        noteEl.textContent = "Close trades to plot your equity curve";
+        equityChart.timeScale().fitContent();
+        return;
+      }
+
+      let running = 0;
+      const points = [{ time: 0, value: 0 }];
+      trades.forEach((t, idx) => {
+        running = Number((running + Number(t.pnlAmount || 0)).toFixed(2));
+        points.push({ time: idx + 1, value: running });
+      });
+
+      equitySeries.setData(points);
+      equityChart.timeScale().fitContent();
+      const sign = running >= 0 ? "+" : "";
+      noteEl.innerHTML = `${trades.length} trade${trades.length === 1 ? "" : "s"} plotted · Ending P&amp;L: <b class="${running >= 0 ? "pos" : "neg"}">${sign}${running.toFixed(2)}</b>`;
+    }
+
+    function deleteSingleTrade(tradeId) {
+      tradeJournal = tradeJournal.filter(t => t.id !== tradeId);
+      saveJournalToStorage();
+      renderJournalDashboard();
     }
 
     function renderJournalDashboard() {
       updateJournalBadge();
       const trades = getFilteredJournalTrades();
       const totalTrades = trades.length;
-      const wins = trades.filter(t => t.pnlAmount > 0);
-      const losses = trades.filter(t => t.pnlAmount < 0);
+      const wins = trades.filter(t => Number(t.pnlAmount) > 0);
+      const losses = trades.filter(t => Number(t.pnlAmount) < 0);
       const winRate = totalTrades > 0 ? ((wins.length / totalTrades) * 100).toFixed(1) : "0.0";
       const netPnl = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
       const avgPct = totalTrades > 0
@@ -872,8 +1135,8 @@
 
       document.getElementById("journalStatsGrid").innerHTML = `
         <div class="stat-card">
-          <div class="stat-label">Total Closed Trades</div>
-          <div class="stat-value">${totalTrades}</div>
+          <div class="stat-label">Filtered Trades</div>
+          <div class="stat-value">${totalTrades} <span style="font-size:12px; color:#8b949e; font-weight:400;">/ ${tradeJournal.length} total</span></div>
           <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalTrades - wins.length - losses.length}BE</div>
         </div>
         <div class="stat-card">
@@ -891,16 +1154,20 @@
           <div class="stat-value" style="font-size:15px;">
             <span class="pos">+${bestTrade.toFixed(2)}</span> / <span class="neg">${worstTrade.toFixed(2)}</span>
           </div>
-          <div class="stat-meta">Stored in localStorage</div>
+          <div class="stat-meta">Saved in localStorage</div>
         </div>
       `;
+
+      renderEquityCurve(trades);
 
       const tbody = document.getElementById("journalTableBody");
       if (!trades.length) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="12" class="empty-state">
-              No closed trades recorded yet. Open a <b>BUY</b> or <b>SELL</b> trade on the Replay Chart and click <b>Flatten</b> (or reverse direction) to log it here.
+            <td colspan="13" class="empty-state">
+              ${tradeJournal.length
+                ? "No trades match the selected filters. Click <b>Reset Filters</b> to view all saved trades."
+                : "No closed trades recorded yet. Open a <b>BUY</b> or <b>SELL</b> trade on the Replay Chart and click <b>Flatten</b> (or reverse direction) to log it here."}
             </td>
           </tr>
         `;
@@ -926,14 +1193,16 @@
             <td>${t.duration || "—"}</td>
             <td>${t.entryTime || "—"}</td>
             <td>${t.exitTime || "—"}</td>
+            <td><button class="del-row-btn" title="Delete trade" onclick="deleteSingleTrade('${t.id}')">✕</button></td>
           </tr>
         `;
       }).join("");
     }
 
     function exportJournalCsv() {
-      if (!tradeJournal.length) {
-        alert("No trades in your journal to export yet.");
+      const tradesToExport = getFilteredJournalTrades();
+      if (!tradesToExport.length) {
+        alert("No trades to export for the current filter.");
         return;
       }
       const headers = [
@@ -945,7 +1214,7 @@
         const str = String(val ?? "");
         return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
       };
-      const rows = tradeJournal.map((t, i) => [
+      const rows = tradesToExport.map((t, i) => [
         i + 1,
         t.symbol,
         t.timeframe,
@@ -1041,6 +1310,9 @@
       priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
       volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
+      if (!document.getElementById("journalView").classList.contains("hidden")) {
+        equityChart.applyOptions({ width: equityContainer.clientWidth, height: equityContainer.clientHeight || 190 });
+      }
     }
 
     window.addEventListener("keydown", e => {
