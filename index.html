@@ -8,24 +8,29 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-    
+
     .toolbar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-      padding: 10px 16px; background: #161b22; border-bottom: 1px solid #30363d;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 8px 14px; background: #161b22; border-bottom: 1px solid #30363d;
     }
     input, select, button {
       background: #0d1117; color: #e6edf3; border: 1px solid #30363d;
-      padding: 6px 10px; border-radius: 6px; font-size: 13px;
+      padding: 5px 9px; border-radius: 6px; font-size: 12.5px;
     }
     button { cursor: pointer; font-weight: 500; transition: 0.15s; }
     button:hover { background: #21262d; border-color: #8b949e; }
     button.primary { background: #238636; border-color: #2ea043; color: #fff; }
     button.primary:hover { background: #2ea043; }
     button.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
+    button.buy { background: #1b4721; border-color: #2ea043; color: #7ee787; }
+    button.sell { background: #4c1d24; border-color: #f85149; color: #ffa198; }
 
-    .divider { width: 1px; height: 22px; background: #30363d; }
+    .divider { width: 1px; height: 20px; background: #30363d; }
+    .pnl-box { font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #0d1117; border: 1px solid #30363d; }
+    .pos { color: #7ee787; }
+    .neg { color: #ffa198; }
     #status { font-size: 12px; color: #8b949e; margin-left: auto; }
-    
+
     #charts-wrapper { display: flex; flex-direction: column; flex: 1; width: 100%; }
     #price-chart { flex: 3; width: 100%; }
     #rsi-chart { flex: 1; width: 100%; border-top: 1px solid #30363d; }
@@ -35,7 +40,7 @@
 
   <div class="toolbar">
     <!-- Symbol & Timeframe -->
-    <input type="text" id="symbolInput" value="RELIANCE.NS" placeholder="e.g. HDFCBANK.NS" style="width: 130px;" />
+    <input type="text" id="symbolInput" value="RELIANCE.NS" placeholder="e.g. HDFCBANK.NS" style="width: 125px;" />
     <select id="intervalSelect">
       <option value="15m">15m</option>
       <option value="1h" selected>1H</option>
@@ -48,7 +53,7 @@
     <!-- Cutoff Selection -->
     <input type="datetime-local" id="cutoffInput" title="Select replay start time" />
     <button onclick="applyCutoffInput()">Jump to Time</button>
-    <button id="cutModeBtn" onclick="toggleCutMode()">✂️ Click Chart to Cut</button>
+    <button id="cutModeBtn" onclick="toggleCutMode()">✂️ Cut</button>
 
     <div class="divider"></div>
 
@@ -56,12 +61,21 @@
     <button id="playBtn" onclick="togglePlay()">▶ Play</button>
     <button onclick="stepForward()" title="Right Arrow Key">⏭ Step</button>
     <select id="speedSelect">
-      <option value="1000">1x (1s)</option>
-      <option value="500" selected>2x (0.5s)</option>
-      <option value="200">5x (0.2s)</option>
-      <option value="100">10x (0.1s)</option>
+      <option value="1000">1x</option>
+      <option value="500" selected>2x</option>
+      <option value="200">5x</option>
+      <option value="100">10x</option>
     </select>
-    <button onclick="resetFullChart()">Reset All</button>
+    <button onclick="resetFullChart()">Reset</button>
+
+    <div class="divider"></div>
+
+    <!-- Paper Trade Controls -->
+    <input type="number" id="qtyInput" value="10" min="1" title="Quantity" style="width: 65px;" />
+    <button class="buy" onclick="placePaperTrade('LONG')">Buy</button>
+    <button class="sell" onclick="placePaperTrade('SHORT')">Sell</button>
+    <button onclick="closePaperPosition()">Flatten</button>
+    <span class="pnl-box" id="pnlDisplay">Pos: Flat | Realized: 0.00 | Unrealized: 0.00</span>
 
     <span id="status">Ready</span>
   </div>
@@ -72,17 +86,21 @@
   </div>
 
   <script>
-    // REPLACE THIS WITH YOUR CLOUDFLARE WORKER URL
-    const WORKER_URL = "https://replay-data-api.YOUR-SUBDOMAIN.workers.dev";
+    const WORKER_URL = "https://replay-data-api.sr-25u10768.workers.dev";
 
     let fullCandles = [];
     let fullEma20 = [];
+    let fullVwap = [];
     let fullRsi14 = [];
     let currentIndex = 0;
     let playTimer = null;
     let isCutMode = false;
 
-    // 1. Initialize Main Price Chart
+    // Paper trading state
+    let position = null; // { side: 'LONG' | 'SHORT', qty: number, entry: number }
+    let realizedPnl = 0;
+
+    // 1. Main Price Chart
     const priceContainer = document.getElementById("price-chart");
     const priceChart = LightweightCharts.createChart(priceContainer, {
       layout: { background: { color: "#0d1117" }, textColor: "#c9d1d9" },
@@ -92,7 +110,6 @@
       rightPriceScale: { borderColor: "#30363d" },
     });
 
-    // White bullish candles & hollow/dark bearish candles
     const candleSeries = priceChart.addCandlestickSeries({
       upColor: "#ffffff",
       downColor: "#0d1117",
@@ -108,7 +125,13 @@
       title: "EMA 20",
     });
 
-    // 2. Initialize RSI Subchart
+    const vwapSeries = priceChart.addLineSeries({
+      color: "#f0883e",
+      lineWidth: 2,
+      title: "VWAP",
+    });
+
+    // 2. RSI Subchart
     const rsiContainer = document.getElementById("rsi-chart");
     const rsiChart = LightweightCharts.createChart(rsiContainer, {
       layout: { background: { color: "#0d1117" }, textColor: "#c9d1d9" },
@@ -124,7 +147,6 @@
       title: "RSI 14",
     });
 
-    // RSI 70 / 50 / 30 Reference Lines
     [70, 50, 30].forEach(level => {
       rsiSeries.createPriceLine({
         price: level,
@@ -135,7 +157,6 @@
       });
     });
 
-    // Sync time scales between Price and RSI charts
     priceChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (range) rsiChart.timeScale().setVisibleLogicalRange(range);
     });
@@ -143,7 +164,6 @@
       if (range) priceChart.timeScale().setVisibleLogicalRange(range);
     });
 
-    // Handle Click-to-Cut on Chart
     priceChart.subscribeClick(param => {
       if (!isCutMode || !param.time) return;
       const idx = fullCandles.findIndex(c => c.time >= param.time);
@@ -153,13 +173,35 @@
       }
     });
 
-    // 3. Indicator Calculations (EMA & Wilder's RSI)
+    // 3. Indicators: EMA, Session VWAP, RSI
     function calculateEMA(candles, period) {
+      if (!candles.length) return [];
       const k = 2 / (period + 1);
       let ema = candles[0].close;
       return candles.map((c, i) => {
         if (i > 0) ema = c.close * k + ema * (1 - k);
         return { time: c.time, value: Number(ema.toFixed(2)) };
+      });
+    }
+
+    function calculateVWAP(candles) {
+      let currentDay = "";
+      let cumPV = 0;
+      let cumVol = 0;
+
+      return candles.map(c => {
+        const dayKey = new Date(c.time * 1000).toISOString().slice(0, 10);
+        if (dayKey !== currentDay) {
+          currentDay = dayKey;
+          cumPV = 0;
+          cumVol = 0;
+        }
+        const typicalPrice = (c.high + c.low + c.close) / 3;
+        const vol = c.volume || 0;
+        cumPV += typicalPrice * vol;
+        cumVol += vol;
+        const vwapVal = cumVol > 0 ? cumPV / cumVol : c.close;
+        return { time: c.time, value: Number(vwapVal.toFixed(2)) };
       });
     }
 
@@ -189,7 +231,7 @@
       return rsiData;
     }
 
-    // 4. Fetch Data & Populate Chart
+    // 4. Fetch & Render
     async function loadChartData() {
       pauseReplay();
       const symbol = document.getElementById("symbolInput").value.trim().toUpperCase();
@@ -205,7 +247,11 @@
 
         fullCandles = data.candles;
         fullEma20 = calculateEMA(fullCandles, 20);
+        fullVwap = calculateVWAP(fullCandles);
         fullRsi14 = calculateRSI(fullCandles, 14);
+
+        position = null;
+        realizedPnl = 0;
 
         resetFullChart();
         statusEl.textContent = `Loaded ${fullCandles.length} bars for ${data.symbol}`;
@@ -214,7 +260,7 @@
       }
     }
 
-    // 5. Replay Engine Functions
+    // 5. Replay Engine
     function sliceToIndex(idx) {
       pauseReplay();
       currentIndex = idx;
@@ -224,15 +270,16 @@
 
       candleSeries.setData(visibleCandles);
       emaSeries.setData(fullEma20.filter(d => d.time <= cutoffTime));
+      vwapSeries.setData(fullVwap.filter(d => d.time <= cutoffTime));
       rsiSeries.setData(fullRsi14.filter(d => d.time <= cutoffTime));
 
       updateStatusBar();
+      updatePnlDisplay();
     }
 
     function applyCutoffInput() {
       const val = document.getElementById("cutoffInput").value;
       if (!val || !fullCandles.length) return;
-      // Convert local input string to match our IST-shifted candle timestamps
       const targetUnix = Math.floor(new Date(val + "Z").getTime() / 1000);
       const idx = fullCandles.findIndex(c => c.time >= targetUnix);
       if (idx > 0) sliceToIndex(idx);
@@ -249,11 +296,15 @@
       const nextEma = fullEma20.find(d => d.time === nextCandle.time);
       if (nextEma) emaSeries.update(nextEma);
 
+      const nextVwap = fullVwap.find(d => d.time === nextCandle.time);
+      if (nextVwap) vwapSeries.update(nextVwap);
+
       const nextRsi = fullRsi14.find(d => d.time === nextCandle.time);
       if (nextRsi) rsiSeries.update(nextRsi);
 
       currentIndex++;
       updateStatusBar();
+      updatePnlDisplay();
     }
 
     function togglePlay() {
@@ -285,6 +336,52 @@
       priceContainer.style.cursor = isCutMode ? "crosshair" : "default";
     }
 
+    // 6. Simulated Paper Trading
+    function getActivePrice() {
+      const activeCandle = fullCandles[currentIndex - 1];
+      return activeCandle ? activeCandle.close : null;
+    }
+
+    function placePaperTrade(side) {
+      const price = getActivePrice();
+      const qty = Math.max(1, Number(document.getElementById("qtyInput").value) || 1);
+      if (price == null) return;
+
+      if (position && position.side !== side) {
+        closePaperPosition();
+      }
+      if (!position) {
+        position = { side, qty, entry: price };
+      }
+      updatePnlDisplay();
+    }
+
+    function closePaperPosition() {
+      const price = getActivePrice();
+      if (!position || price == null) return;
+
+      const diff = position.side === "LONG" ? (price - position.entry) : (position.entry - price);
+      realizedPnl += diff * position.qty;
+      position = null;
+      updatePnlDisplay();
+    }
+
+    function updatePnlDisplay() {
+      const price = getActivePrice();
+      let unrealized = 0;
+      let posText = "Flat";
+
+      if (position && price != null) {
+        const diff = position.side === "LONG" ? (price - position.entry) : (position.entry - price);
+        unrealized = diff * position.qty;
+        posText = `${position.side} ${position.qty} @ ${position.entry.toFixed(2)}`;
+      }
+
+      const totalClass = (realizedPnl + unrealized) >= 0 ? "pos" : "neg";
+      document.getElementById("pnlDisplay").innerHTML =
+        `Pos: <b>${posText}</b> | Realized: <span class="${realizedPnl >= 0 ? "pos" : "neg"}">${realizedPnl.toFixed(2)}</span> | Unrealized: <span class="${totalClass}">${unrealized.toFixed(2)}</span>`;
+    }
+
     function updateStatusBar() {
       const activeCandle = fullCandles[currentIndex - 1];
       if (!activeCandle) return;
@@ -292,14 +389,12 @@
       document.getElementById("status").textContent = `Bar ${currentIndex}/${fullCandles.length} | ${dt} IST`;
     }
 
-    // Keyboard shortcut: Right Arrow to step forward
     window.addEventListener("keydown", e => {
       if (e.key === "ArrowRight" && document.activeElement.tagName !== "INPUT") {
         stepForward();
       }
     });
 
-    // Resize charts smoothly
     window.addEventListener("resize", () => {
       priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
