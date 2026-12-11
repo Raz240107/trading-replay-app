@@ -326,12 +326,18 @@
       return rsiData;
     }
 
+    function getRangeForInterval(interval) {
+      if (interval === "1d") return "10y";
+      if (interval === "1h") return "2y";
+      return "60d";
+    }
+
     async function loadChartData() {
       pauseReplay();
       const rawInput = document.getElementById("symbolInput").value.trim().toUpperCase() || "ADANIENSOL";
       const symbol = normalizeSymbol(rawInput);
       const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
-      const range = fetchInterval === "1d" ? "5y" : fetchInterval === "1h" ? "2y" : "60d";
+      const range = getRangeForInterval(fetchInterval);
       const statusEl = document.getElementById("status");
 
       renderWatchlist(rawInput.replace(".NS", ""));
@@ -371,7 +377,8 @@
         document.getElementById("hudSymbol").textContent = `${rawInput.replace(".NS", "")} · ${activeInterval.toUpperCase()} · NSE`;
 
         resetFullChart();
-        statusEl.textContent = `Loaded ${fullCandles.length} bars for ${data.symbol}`;
+        const spanNote = (activeInterval === "1h" || activeInterval === "4h") ? " (max ~2y on Yahoo)" : "";
+        statusEl.textContent = `Loaded ${fullCandles.length} bars for ${data.symbol}${spanNote}`;
       } catch (err) {
         statusEl.textContent = `Error: ${err.message}`;
       }
@@ -399,7 +406,8 @@
     function applyCutoffInput() {
       const val = document.getElementById("cutoffInput").value;
       if (!val || !fullCandles.length) return;
-      const targetUnix = Math.floor(new Date(val + "Z").getTime() / 1000);
+      const localDate = new Date(val);
+      const targetUnix = Math.floor(localDate.getTime() / 1000) + (localDate.getTimezoneOffset() * -60) + 19800;
       const idx = fullCandles.findIndex(c => c.time >= targetUnix);
       sliceToIndex(idx > 0 ? idx : 1);
     }
