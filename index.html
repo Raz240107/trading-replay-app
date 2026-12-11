@@ -40,6 +40,8 @@
     button.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
     button.buy { background: #089981; border-color: #089981; color: #fff; font-weight: 600; }
     button.sell { background: #f23645; border-color: #f23645; color: #fff; font-weight: 600; }
+    button.danger { background: rgba(248, 81, 73, 0.14); border-color: rgba(248, 81, 73, 0.45); color: #ff7b72; }
+    button.danger:hover { background: rgba(248, 81, 73, 0.25); }
 
     .divider { width: 1px; height: 20px; background: #2a2e39; }
     .pnl-box { font-size: 12px; background: #1e222d; padding: 4px 10px; border-radius: 6px; border: 1px solid #2a2e39; }
@@ -48,6 +50,7 @@
     #status { font-size: 12px; color: #8b949e; margin-left: auto; }
 
     .workspace { display: flex; flex: 1; overflow: hidden; }
+    .workspace.hidden { display: none; }
     .chart-column { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
     .hud-overlay {
@@ -97,11 +100,110 @@
     }
     .wl-item:hover { background: #1e222d; }
     .wl-item.active { background: #1e222d; border-left: 3px solid #2962ff; }
+
+    /* Dedicated Journal Dashboard */
+    .journal-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      background: #0b0e11;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .journal-view.hidden { display: none; }
+    .journal-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .journal-title { font-size: 17px; font-weight: 700; color: #fff; }
+    .journal-sub { font-size: 12.5px; color: #8b949e; margin-top: 2px; }
+    .journal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .stat-card {
+      background: #131722;
+      border: 1px solid #2a2e39;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .stat-label { font-size: 11.5px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-value { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+    .stat-meta { font-size: 11.5px; color: #8b949e; font-variant-numeric: tabular-nums; }
+
+    .table-wrap {
+      background: #131722;
+      border: 1px solid #2a2e39;
+      border-radius: 8px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #1e222d;
+      white-space: nowrap;
+    }
+    th {
+      background: #171c29;
+      color: #b2b5be;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    tr:hover td { background: rgba(30, 34, 45, 0.55); }
+    .badge-long {
+      background: rgba(8, 153, 129, 0.18);
+      color: #3fb950;
+      border: 1px solid rgba(63, 185, 80, 0.35);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-short {
+      background: rgba(242, 54, 69, 0.18);
+      color: #f85149;
+      border: 1px solid rgba(248, 81, 73, 0.35);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .empty-state {
+      padding: 36px 16px;
+      text-align: center;
+      color: #8b949e;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
 
   <div class="topbar">
+    <div class="tf-group">
+      <button class="tf-btn active" id="navChartBtn" onclick="switchView('chart')">📈 Replay Chart</button>
+      <button class="tf-btn" id="navJournalBtn" onclick="switchView('journal')">📒 Trade Journal (<span id="journalCountBadge">0</span>)</button>
+    </div>
+
+    <div class="divider"></div>
+
     <div class="search-box">
       <input
         type="text"
@@ -143,10 +245,10 @@
     <button onclick="resetFullChart()">Reset All</button>
 
     <div class="pnl-box" id="pnlDisplay">Pos: Flat | P&amp;L: 0.00</div>
-    <span id="status">Online Fetch Only (Zero Storage)</span>
+    <span id="status">Local Journal Saved in Browser</span>
   </div>
 
-  <div class="workspace">
+  <div class="workspace" id="chartWorkspace">
     <div class="chart-column">
       <div class="hud-overlay">
         <div class="hud-row">
@@ -180,8 +282,53 @@
     </div>
   </div>
 
+  <div class="journal-view hidden" id="journalView">
+    <div class="journal-header">
+      <div>
+        <div class="journal-title">Strategy Trade Journal &amp; Performance</div>
+        <div class="journal-sub">All closed trades are saved sequentially in your browser (localStorage) across page refreshes and sessions.</div>
+      </div>
+      <div class="journal-actions">
+        <select id="filterSideSelect" onchange="renderJournalDashboard()">
+          <option value="ALL">All Sides</option>
+          <option value="LONG">Long Only</option>
+          <option value="SHORT">Short Only</option>
+        </select>
+        <input type="text" id="filterSymbolInput" placeholder="Filter stock..." oninput="renderJournalDashboard()" style="width:130px; text-transform:uppercase;" />
+        <button onclick="exportJournalCsv()">⬇ Export CSV</button>
+        <button class="danger" onclick="clearJournalHistory()">🗑 Clear History</button>
+        <button class="primary" onclick="switchView('chart')">← Back to Chart</button>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="journalStatsGrid"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Stock</th>
+            <th>TF</th>
+            <th>Side</th>
+            <th>Qty</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>P&amp;L Amt</th>
+            <th>P&amp;L %</th>
+            <th>Duration</th>
+            <th>Entry Time</th>
+            <th>Exit Time</th>
+          </tr>
+        </thead>
+        <tbody id="journalTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
   <script>
     const WORKER_URL = "https://replay-data-api.sr-25u10768.workers.dev";
+    const JOURNAL_STORAGE_KEY = "tradeone_replay_journal_v1";
     const WATCHLIST = [
       "ADANIENSOL", "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
       "COFORGE", "BHARTIARTL", "DEEPAKNTR", "PERSISTENT", "TECHM",
@@ -200,6 +347,7 @@
     ]));
 
     let activeInterval = "1d";
+    let currentTickerCode = "ADANIENSOL";
     let fullCandles = [];
     let fullEma9 = [], fullEma21 = [], fullEma200 = [];
     let fullVol = [], fullVolSma = [];
@@ -209,6 +357,48 @@
     let isCutMode = false;
     let position = null;
     let realizedPnl = 0;
+    let tradeJournal = loadJournalFromStorage();
+
+    function loadJournalFromStorage() {
+      try {
+        const raw = localStorage.getItem(JOURNAL_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        console.warn("Unable to read trade journal from localStorage:", err);
+        return [];
+      }
+    }
+
+    function saveJournalToStorage() {
+      try {
+        localStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify(tradeJournal));
+      } catch (err) {
+        console.warn("Unable to save trade journal to localStorage:", err);
+      }
+      updateJournalBadge();
+    }
+
+    function updateJournalBadge() {
+      const badge = document.getElementById("journalCountBadge");
+      if (badge) badge.textContent = String(tradeJournal.length);
+    }
+
+    function switchView(viewName) {
+      const isJournal = viewName === "journal";
+      if (isJournal) pauseReplay();
+      document.getElementById("chartWorkspace").classList.toggle("hidden", isJournal);
+      document.getElementById("journalView").classList.toggle("hidden", !isJournal);
+      document.getElementById("navChartBtn").classList.toggle("active", !isJournal);
+      document.getElementById("navJournalBtn").classList.toggle("active", isJournal);
+
+      if (!isJournal) {
+        resizeAllCharts();
+      } else {
+        renderJournalDashboard();
+      }
+    }
 
     function resolveTickerCode(raw) {
       let s = raw.trim().toUpperCase().replace(/\.NS$/, "");
@@ -249,7 +439,7 @@
 
     function setTimeframe(tf) {
       activeInterval = tf;
-      document.querySelectorAll(".tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === tf));
+      document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === tf));
       loadChartData();
     }
 
@@ -412,6 +602,11 @@
       return `${mins}m`;
     }
 
+    function formatBarTime(unixSeconds) {
+      if (!unixSeconds) return "—";
+      return new Date(unixSeconds * 1000).toISOString().replace("T", " ").slice(0, 16);
+    }
+
     function clearChartState(displaySymbol) {
       fullCandles = [];
       fullEma9 = [];
@@ -457,6 +652,7 @@
       const inputEl = document.getElementById("symbolInput");
       const rawInput = inputEl.value.trim().toUpperCase() || "ADANIENSOL";
       const resolvedTicker = resolveTickerCode(rawInput);
+      currentTickerCode = resolvedTicker;
       inputEl.value = resolvedTicker;
 
       const symbol = normalizeSymbol(resolvedTicker);
@@ -599,6 +795,8 @@
           entry: c.close,
           entryTime: c.time,
           entryIndex: currentIndex - 1,
+          symbol: currentTickerCode,
+          timeframe: activeInterval.toUpperCase(),
         };
         updateTradeMarker();
       }
@@ -608,11 +806,180 @@
     function closePaperPosition() {
       const c = fullCandles[currentIndex - 1];
       if (!position || !c) return;
-      const diff = position.side === "LONG" ? (c.close - position.entry) : (position.entry - c.close);
-      realizedPnl += diff * position.qty;
+      const diffPerShare = position.side === "LONG" ? (c.close - position.entry) : (position.entry - c.close);
+      const pnlAmount = Number((diffPerShare * position.qty).toFixed(2));
+      const pnlPct = Number((((diffPerShare / position.entry) * 100) || 0).toFixed(2));
+      const durationText = formatDuration(c.time - position.entryTime);
+
+      realizedPnl += pnlAmount;
+
+      tradeJournal.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        symbol: position.symbol || currentTickerCode,
+        timeframe: position.timeframe || activeInterval.toUpperCase(),
+        side: position.side,
+        qty: position.qty,
+        entryPrice: Number(position.entry.toFixed(2)),
+        exitPrice: Number(c.close.toFixed(2)),
+        pnlAmount,
+        pnlPct,
+        duration: durationText,
+        entryTime: formatBarTime(position.entryTime),
+        exitTime: formatBarTime(c.time),
+        closedAt: new Date().toISOString(),
+      });
+
+      saveJournalToStorage();
       position = null;
       updateTradeMarker();
       updateStatusBar();
+      if (!document.getElementById("journalView").classList.contains("hidden")) {
+        renderJournalDashboard();
+      }
+    }
+
+    function getFilteredJournalTrades() {
+      const sideFilter = document.getElementById("filterSideSelect")?.value || "ALL";
+      const symFilter = (document.getElementById("filterSymbolInput")?.value || "").trim().toUpperCase();
+      return tradeJournal.filter(t => {
+        if (sideFilter !== "ALL" && t.side !== sideFilter) return false;
+        if (symFilter && !String(t.symbol || "").toUpperCase().includes(symFilter)) return false;
+        return true;
+      });
+    }
+
+    function renderJournalDashboard() {
+      updateJournalBadge();
+      const trades = getFilteredJournalTrades();
+      const totalTrades = trades.length;
+      const wins = trades.filter(t => t.pnlAmount > 0);
+      const losses = trades.filter(t => t.pnlAmount < 0);
+      const winRate = totalTrades > 0 ? ((wins.length / totalTrades) * 100).toFixed(1) : "0.0";
+      const netPnl = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
+      const avgPct = totalTrades > 0
+        ? (trades.reduce((sum, t) => sum + Number(t.pnlPct || 0), 0) / totalTrades).toFixed(2)
+        : "0.00";
+      const bestTrade = totalTrades > 0 ? Math.max(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
+      const worstTrade = totalTrades > 0 ? Math.min(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
+
+      const grossProfit = wins.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
+      const grossLossAbs = Math.abs(losses.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0));
+      const profitFactor = grossLossAbs > 0 ? (grossProfit / grossLossAbs).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
+
+      const netClass = netPnl >= 0 ? "pos" : "neg";
+      const netSign = netPnl >= 0 ? "+" : "";
+      const avgSign = Number(avgPct) >= 0 ? "+" : "";
+
+      document.getElementById("journalStatsGrid").innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">Total Closed Trades</div>
+          <div class="stat-value">${totalTrades}</div>
+          <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalTrades - wins.length - losses.length}BE</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Win Rate</div>
+          <div class="stat-value ${Number(winRate) >= 50 ? "pos" : ""}">${winRate}%</div>
+          <div class="stat-meta">Profit Factor: ${profitFactor}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Net Realized P&amp;L</div>
+          <div class="stat-value ${netClass}">${netSign}${netPnl.toFixed(2)}</div>
+          <div class="stat-meta">Avg Return: <span class="${Number(avgPct) >= 0 ? "pos" : "neg"}">${avgSign}${avgPct}%</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Best / Worst Trade</div>
+          <div class="stat-value" style="font-size:15px;">
+            <span class="pos">+${bestTrade.toFixed(2)}</span> / <span class="neg">${worstTrade.toFixed(2)}</span>
+          </div>
+          <div class="stat-meta">Stored in localStorage</div>
+        </div>
+      `;
+
+      const tbody = document.getElementById("journalTableBody");
+      if (!trades.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="12" class="empty-state">
+              No closed trades recorded yet. Open a <b>BUY</b> or <b>SELL</b> trade on the Replay Chart and click <b>Flatten</b> (or reverse direction) to log it here.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = trades.map((t, idx) => {
+        const isPos = Number(t.pnlAmount) >= 0;
+        const cls = isPos ? "pos" : "neg";
+        const sign = isPos ? "+" : "";
+        const badgeClass = t.side === "LONG" ? "badge-long" : "badge-short";
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><b>${t.symbol}</b></td>
+            <td>${t.timeframe}</td>
+            <td><span class="${badgeClass}">${t.side}</span></td>
+            <td>${t.qty}</td>
+            <td>${Number(t.entryPrice).toFixed(2)}</td>
+            <td>${Number(t.exitPrice).toFixed(2)}</td>
+            <td class="${cls}">${sign}${Number(t.pnlAmount).toFixed(2)}</td>
+            <td class="${cls}">${sign}${Number(t.pnlPct).toFixed(2)}%</td>
+            <td>${t.duration || "—"}</td>
+            <td>${t.entryTime || "—"}</td>
+            <td>${t.exitTime || "—"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportJournalCsv() {
+      if (!tradeJournal.length) {
+        alert("No trades in your journal to export yet.");
+        return;
+      }
+      const headers = [
+        "TradeNo", "Stock", "Timeframe", "Side", "Qty",
+        "EntryPrice", "ExitPrice", "PnlAmount", "PnlPct",
+        "Duration", "EntryTimeIST", "ExitTimeIST"
+      ];
+      const escapeCsv = val => {
+        const str = String(val ?? "");
+        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const rows = tradeJournal.map((t, i) => [
+        i + 1,
+        t.symbol,
+        t.timeframe,
+        t.side,
+        t.qty,
+        Number(t.entryPrice).toFixed(2),
+        Number(t.exitPrice).toFixed(2),
+        Number(t.pnlAmount).toFixed(2),
+        Number(t.pnlPct).toFixed(2),
+        t.duration,
+        t.entryTime,
+        t.exitTime
+      ].map(escapeCsv).join(","));
+
+      const csvContent = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `tradeone-journal-${dateStamp}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+
+    function clearJournalHistory() {
+      if (!tradeJournal.length) return;
+      const confirmed = confirm("Clear all saved trades from your browser journal? This cannot be undone.");
+      if (!confirmed) return;
+      tradeJournal = [];
+      saveJournalToStorage();
+      renderJournalDashboard();
     }
 
     function updateStatusBar() {
@@ -666,8 +1033,14 @@
       document.getElementById("pnlDisplay").innerHTML =
         `Pos: <b>${posLabel}</b> | P&amp;L: <span class="${totalPnl >= 0 ? "pos" : "neg"}">${totalPnl.toFixed(2)}</span>`;
 
-      const dt = new Date(activeCandle.time * 1000).toISOString().replace("T", " ").slice(0, 16);
+      const dt = formatBarTime(activeCandle.time);
       document.getElementById("status").textContent = `Bar ${currentIndex}/${fullCandles.length} | ${dt} IST`;
+    }
+
+    function resizeAllCharts() {
+      priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
+      volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
+      rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
     }
 
     window.addEventListener("keydown", e => {
@@ -676,12 +1049,9 @@
       }
     });
 
-    window.addEventListener("resize", () => {
-      priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
-      volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
-      rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
-    });
+    window.addEventListener("resize", resizeAllCharts);
 
+    updateJournalBadge();
     populateSuggestions();
     renderWatchlist("ADANIENSOL");
     loadChartData();
