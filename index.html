@@ -184,26 +184,25 @@
     .stat-value { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
     .stat-meta { font-size: 11.5px; color: #8b949e; font-variant-numeric: tabular-nums; }
 
-    .equity-card {
+    .summary-card {
       background: #131722;
       border: 1px solid #2a2e39;
       border-radius: 8px;
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
-    .equity-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .summary-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .summary-line {
       font-size: 12.5px;
-      color: #d1d4dc;
-      font-weight: 600;
-    }
-    #equity-chart {
-      width: 100%;
-      height: 190px;
+      color: #c9d1d9;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
     }
 
     .table-wrap {
@@ -423,13 +422,7 @@
 
     <div class="stats-grid" id="journalStatsGrid"></div>
 
-    <div class="equity-card">
-      <div class="equity-header">
-        <span>Cumulative Realized P&amp;L Curve (By Trade #)</span>
-        <span id="equityCurveNote" style="font-size:11.5px; color:#8b949e; font-weight:400;">—</span>
-      </div>
-      <div id="equity-chart"></div>
-    </div>
+    <div class="summary-card" id="overallTradeSummary"></div>
 
     <div class="table-wrap">
       <table>
@@ -617,32 +610,6 @@
     const rsiChart = LightweightCharts.createChart(rsiContainer, baseChartOptions);
     const rsiSeries = rsiChart.addLineSeries({ color: "#d2a8ff", lineWidth: 1.5, priceLineVisible: false });
     const rsiSmaSeries = rsiChart.addLineSeries({ color: "#f2c94c", lineWidth: 1.2, priceLineVisible: false });
-
-    // 4. Journal Equity Curve Chart
-    const equityContainer = document.getElementById("equity-chart");
-    const equityChart = LightweightCharts.createChart(equityContainer, {
-      layout: { background: { color: "#131722" }, textColor: "#c9d1d9" },
-      grid: { vertLines: { color: "#1c2230" }, horzLines: { color: "#1c2230" } },
-      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      timeScale: {
-        borderColor: "#2a2e39",
-        tickMarkFormatter: time => `#${time}`,
-      },
-      localization: {
-        timeFormatter: time => `Trade #${time}`,
-      },
-      rightPriceScale: { borderColor: "#2a2e39" },
-    });
-    const equitySeries = equityChart.addBaselineSeries({
-      baseValue: { type: "price", price: 0 },
-      topLineColor: "#3fb950",
-      topFillColor1: "rgba(63, 185, 80, 0.28)",
-      topFillColor2: "rgba(63, 185, 80, 0.03)",
-      bottomLineColor: "#f85149",
-      bottomFillColor1: "rgba(248, 81, 73, 0.03)",
-      bottomFillColor2: "rgba(248, 81, 73, 0.28)",
-      lineWidth: 2,
-    });
 
     [70, 50, 30].forEach(level => {
       rsiSeries.createPriceLine({
@@ -921,6 +888,21 @@
       return `${mins}m`;
     }
 
+    function parseDurationDays(trade) {
+      if (typeof trade.durationDays === "number" && Number.isFinite(trade.durationDays) && trade.durationDays > 0) {
+        return trade.durationDays;
+      }
+      const text = String(trade.duration || "");
+      let days = 0;
+      const dMatch = text.match(/(\d+)\s*d/i);
+      const hMatch = text.match(/(\d+)\s*h/i);
+      const mMatch = text.match(/(\d+)\s*m/i);
+      if (dMatch) days += Number(dMatch[1]);
+      if (hMatch) days += Number(hMatch[1]) / 24;
+      if (mMatch) days += Number(mMatch[1]) / 1440;
+      return days > 0 ? days : (1 / 24);
+    }
+
     function formatBarTime(unixSeconds) {
       if (!unixSeconds) return "—";
       return new Date(unixSeconds * 1000).toISOString().replace("T", " ").slice(0, 16);
@@ -1185,7 +1167,9 @@
       const diffPerShare = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
       const pnlAmount = Number((diffPerShare * position.qty).toFixed(2));
       const pnlPct = Number((((diffPerShare / position.entry) * 100) || 0).toFixed(2));
-      const durationText = formatDuration(c.time - position.entryTime);
+      const elapsedSec = Math.max(0, c.time - position.entryTime);
+      const durationText = formatDuration(elapsedSec);
+      const durationDays = Number((elapsedSec / 86400).toFixed(4));
 
       realizedPnl += pnlAmount;
 
@@ -1200,6 +1184,7 @@
         pnlAmount,
         pnlPct,
         duration: durationText,
+        durationDays,
         entryTime: formatBarTime(position.entryTime),
         exitTime: formatBarTime(c.time),
         closedAt: new Date().toISOString(),
@@ -1246,31 +1231,47 @@
       });
     }
 
-    function renderEquityCurve(trades) {
-      equityChart.applyOptions({
-        width: equityContainer.clientWidth,
-        height: equityContainer.clientHeight || 190,
-      });
-
-      const noteEl = document.getElementById("equityCurveNote");
+    function renderOverallTradeSummary(trades) {
+      const summaryEl = document.getElementById("overallTradeSummary");
       if (!trades.length) {
-        equitySeries.setData([{ time: 0, value: 0 }]);
-        noteEl.textContent = "Close trades to plot your equity curve";
-        equityChart.timeScale().fitContent();
+        summaryEl.innerHTML = `
+          <div class="summary-title">Overall Trade Summary</div>
+          <div class="summary-line">No closed trades to summarize yet. Total return %, holding days, and estimated monthly profit will appear here once trades are closed.</div>
+        `;
         return;
       }
 
-      let running = 0;
-      const points = [{ time: 0, value: 0 }];
-      trades.forEach((t, idx) => {
-        running = Number((running + Number(t.pnlAmount || 0)).toFixed(2));
-        points.push({ time: idx + 1, value: running });
-      });
+      const totalPct = trades.reduce((sum, t) => sum + Number(t.pnlPct || 0), 0);
+      const totalAmt = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
+      const totalDays = trades.reduce((sum, t) => sum + parseDurationDays(t), 0);
+      const avgDailyPct = totalDays > 0 ? totalPct / totalDays : 0;
+      const avgMonthlyPct = avgDailyPct * 30;
+      const avgMonthlyAmt = totalDays > 0 ? (totalAmt / totalDays) * 30 : 0;
 
-      equitySeries.setData(points);
-      equityChart.timeScale().fitContent();
-      const sign = running >= 0 ? "+" : "";
-      noteEl.innerHTML = `${trades.length} trade${trades.length === 1 ? "" : "s"} plotted · Ending P&amp;L: <b class="${running >= 0 ? "pos" : "neg"}">${sign}${running.toFixed(2)}</b>`;
+      const pctClass = totalPct >= 0 ? "pos" : "neg";
+      const mClass = avgMonthlyPct >= 0 ? "pos" : "neg";
+      const pSign = totalPct >= 0 ? "+" : "";
+      const mSign = avgMonthlyPct >= 0 ? "+" : "";
+      const amtSign = totalAmt >= 0 ? "+" : "";
+      const mAmtSign = avgMonthlyAmt >= 0 ? "+" : "";
+
+      const breakdown = trades
+        .map((t, i) => {
+          const s = Number(t.pnlPct) >= 0 ? "+" : "";
+          return `Trade ${i + 1} (${t.symbol}): ${s}${Number(t.pnlPct).toFixed(2)}% in ${t.duration || "—"}`;
+        })
+        .join(" · ");
+
+      summaryEl.innerHTML = `
+        <div class="summary-title">Overall Trade Summary (${trades.length} Trade${trades.length === 1 ? "" : "s"})</div>
+        <div class="summary-line">
+          Total Return: <b class="${pctClass}">${pSign}${totalPct.toFixed(2)}%</b> (<b class="${pctClass}">${amtSign}${totalAmt.toFixed(2)}</b>)
+          across <b>${totalDays.toFixed(1)} days</b>
+          · Daily Pace: <b class="${mClass}">${mSign}${avgDailyPct.toFixed(2)}%/day</b>
+          · Est. Monthly Profit (30d): <b class="${mClass}">${mSign}${avgMonthlyPct.toFixed(2)}%</b> (<b class="${mClass}">${mAmtSign}${avgMonthlyAmt.toFixed(2)}/mo</b>)
+        </div>
+        <div class="summary-line" style="color:#8b949e; font-size:12px;">${breakdown}</div>
+      `;
     }
 
     function deleteSingleTrade(tradeId) {
@@ -1287,9 +1288,10 @@
       const losses = trades.filter(t => Number(t.pnlAmount) < 0);
       const winRate = totalTrades > 0 ? ((wins.length / totalTrades) * 100).toFixed(1) : "0.0";
       const netPnl = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
-      const avgPct = totalTrades > 0
-        ? (trades.reduce((sum, t) => sum + Number(t.pnlPct || 0), 0) / totalTrades).toFixed(2)
-        : "0.00";
+      const totalPct = trades.reduce((sum, t) => sum + Number(t.pnlPct || 0), 0);
+      const totalDays = trades.reduce((sum, t) => sum + parseDurationDays(t), 0);
+      const estMonthlyPct = totalDays > 0 ? ((totalPct / totalDays) * 30).toFixed(2) : "0.00";
+      const avgPct = totalTrades > 0 ? (totalPct / totalTrades).toFixed(2) : "0.00";
       const bestTrade = totalTrades > 0 ? Math.max(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
       const worstTrade = totalTrades > 0 ? Math.min(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
 
@@ -1300,6 +1302,7 @@
       const netClass = netPnl >= 0 ? "pos" : "neg";
       const netSign = netPnl >= 0 ? "+" : "";
       const avgSign = Number(avgPct) >= 0 ? "+" : "";
+      const mSign = Number(estMonthlyPct) >= 0 ? "+" : "";
 
       document.getElementById("journalStatsGrid").innerHTML = `
         <div class="stat-card">
@@ -1315,7 +1318,7 @@
         <div class="stat-card">
           <div class="stat-label">Net Realized P&amp;L</div>
           <div class="stat-value ${netClass}">${netSign}${netPnl.toFixed(2)}</div>
-          <div class="stat-meta">Avg Return: <span class="${Number(avgPct) >= 0 ? "pos" : "neg"}">${avgSign}${avgPct}%</span></div>
+          <div class="stat-meta">Avg Trade: <span class="${Number(avgPct) >= 0 ? "pos" : "neg"}">${avgSign}${avgPct}%</span> · Est. Monthly: <span class="${Number(estMonthlyPct) >= 0 ? "pos" : "neg"}">${mSign}${estMonthlyPct}%</span></div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Best / Worst Trade</div>
@@ -1326,7 +1329,7 @@
         </div>
       `;
 
-      renderEquityCurve(trades);
+      renderOverallTradeSummary(trades);
 
       const tbody = document.getElementById("journalTableBody");
       if (!trades.length) {
@@ -1478,9 +1481,6 @@
       priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
       volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
-      if (!document.getElementById("journalView").classList.contains("hidden")) {
-        equityChart.applyOptions({ width: equityContainer.clientWidth, height: equityContainer.clientHeight || 190 });
-      }
     }
 
     window.addEventListener("keydown", e => {
