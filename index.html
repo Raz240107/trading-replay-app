@@ -60,6 +60,27 @@
     .hud-trades { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
     .hud-ind { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
 
+    .trade-tracker {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(19, 23, 34, 0.92);
+      border: 1px solid #2a2e39;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      width: fit-content;
+    }
+    .trade-tracker.profit {
+      border-color: rgba(63, 185, 80, 0.55);
+      background: rgba(16, 42, 24, 0.92);
+    }
+    .trade-tracker.loss {
+      border-color: rgba(248, 81, 73, 0.55);
+      background: rgba(48, 18, 22, 0.92);
+    }
+
     #price-chart { flex: 3.2; width: 100%; }
     #vol-chart { flex: 0.9; width: 100%; border-top: 1px solid #1e222d; }
     #rsi-chart { flex: 1.2; width: 100%; border-top: 1px solid #1e222d; position: relative; }
@@ -138,6 +159,7 @@
           <button class="sell" id="btnSell" onclick="placePaperTrade('SHORT')">SELL @ —</button>
           <button onclick="closePaperPosition()">Flatten</button>
         </div>
+        <div class="trade-tracker" id="tradeTracker"></div>
         <div class="hud-ind">
           <span>EMA 9 <b style="color:#f2c94c" id="valEma9">—</b></span>
           <span>EMA 21 <b style="color:#2962ff" id="valEma21">—</b></span>
@@ -365,6 +387,31 @@
       return "60d";
     }
 
+    function updateTradeMarker() {
+      if (!position) {
+        candleSeries.setMarkers([]);
+        return;
+      }
+      const isLong = position.side === "LONG";
+      candleSeries.setMarkers([{
+        time: position.entryTime,
+        position: isLong ? "belowBar" : "aboveBar",
+        color: isLong ? "#3fb950" : "#f85149",
+        shape: isLong ? "arrowUp" : "arrowDown",
+        text: `${position.side} @ ${position.entry.toFixed(2)}`,
+      }]);
+    }
+
+    function formatDuration(secondsElapsed) {
+      const sec = Math.max(0, Math.floor(secondsElapsed));
+      const days = Math.floor(sec / 86400);
+      const hours = Math.floor((sec % 86400) / 3600);
+      const mins = Math.floor((sec % 3600) / 60);
+      if (days > 0) return `${days}d ${hours}h`;
+      if (hours > 0) return `${hours}h ${mins}m`;
+      return `${mins}m`;
+    }
+
     function clearChartState(displaySymbol) {
       fullCandles = [];
       fullEma9 = [];
@@ -379,6 +426,7 @@
       realizedPnl = 0;
 
       candleSeries.setData([]);
+      candleSeries.setMarkers([]);
       ema9Series.setData([]);
       ema21Series.setData([]);
       ema200Series.setData([]);
@@ -386,6 +434,11 @@
       volSmaSeries.setData([]);
       rsiSeries.setData([]);
       rsiSmaSeries.setData([]);
+
+      const tracker = document.getElementById("tradeTracker");
+      tracker.style.display = "none";
+      tracker.className = "trade-tracker";
+      tracker.innerHTML = "";
 
       document.getElementById("hudSymbol").textContent = `${displaySymbol} · ${activeInterval.toUpperCase()} · NSE`;
       document.getElementById("hudOhlc").textContent = "O— H— L— C—";
@@ -465,6 +518,10 @@
       rsiSeries.setData(fullRsi14.filter(d => d.time <= cutoffTime));
       rsiSmaSeries.setData(fullRsiSma.filter(d => d.time <= cutoffTime));
 
+      if (position && position.entryTime > cutoffTime) {
+        position = null;
+      }
+      updateTradeMarker();
       updateStatusBar();
     }
 
@@ -535,7 +592,16 @@
       if (!c) return;
       const qty = Math.max(1, Number(document.getElementById("qtyInput").value) || 1);
       if (position && position.side !== side) closePaperPosition();
-      if (!position) position = { side, qty, entry: c.close };
+      if (!position) {
+        position = {
+          side,
+          qty,
+          entry: c.close,
+          entryTime: c.time,
+          entryIndex: currentIndex - 1,
+        };
+        updateTradeMarker();
+      }
       updateStatusBar();
     }
 
@@ -545,6 +611,7 @@
       const diff = position.side === "LONG" ? (c.close - position.entry) : (position.entry - c.close);
       realizedPnl += diff * position.qty;
       position = null;
+      updateTradeMarker();
       updateStatusBar();
     }
 
@@ -566,12 +633,35 @@
       document.getElementById("valRsi").textContent = pickVal(fullRsi14);
       document.getElementById("valRsiSma").textContent = pickVal(fullRsiSma);
 
+      const tracker = document.getElementById("tradeTracker");
       let unreal = 0, posLabel = "Flat";
+
       if (position) {
-        const diff = position.side === "LONG" ? (activeCandle.close - position.entry) : (position.entry - activeCandle.close);
-        unreal = diff * position.qty;
+        const diffPerShare = position.side === "LONG"
+          ? (activeCandle.close - position.entry)
+          : (position.entry - activeCandle.close);
+        unreal = diffPerShare * position.qty;
+        const pctChg = ((diffPerShare / position.entry) * 100);
+        const barsHeld = Math.max(0, (currentIndex - 1) - position.entryIndex);
+        const elapsedText = formatDuration(activeCandle.time - position.entryTime);
+        const isProfit = unreal >= 0;
+        const stateClass = isProfit ? "pos" : "neg";
+        const sign = isProfit ? "+" : "";
+
         posLabel = `${position.side} ${position.qty} @ ${position.entry.toFixed(2)}`;
+        tracker.style.display = "flex";
+        tracker.className = `trade-tracker ${isProfit ? "profit" : "loss"}`;
+        tracker.innerHTML = `
+          <span><b>${position.side}</b></span>
+          <span class="${stateClass}">${sign}${unreal.toFixed(2)} (${sign}${pctChg.toFixed(2)}%)</span>
+          <span style="color:#c9d1d9;">⏱ ${elapsedText} (${barsHeld}b)</span>
+        `;
+      } else {
+        tracker.style.display = "none";
+        tracker.className = "trade-tracker";
+        tracker.innerHTML = "";
       }
+
       const totalPnl = realizedPnl + unreal;
       document.getElementById("pnlDisplay").innerHTML =
         `Pos: <b>${posLabel}</b> | P&amp;L: <span class="${totalPnl >= 0 ? "pos" : "neg"}">${totalPnl.toFixed(2)}</span>`;
