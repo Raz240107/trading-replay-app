@@ -301,6 +301,9 @@
     </div>
 
     <button class="primary" onclick="loadChartData()">Load Data</button>
+    <button onclick="triggerCsvImport()" title="Load 1H or 4H CSV candles into current session memory">📂 Import CSV</button>
+    <button id="clearSessionCsvBtn" onclick="clearSessionCsvForCurrent()" title="Clear imported session CSV for current stock & timeframe and fall back to live data" style="display:none;">✕ CSV</button>
+    <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple style="display:none;" onchange="handleCsvFilesSelected(event)" />
 
     <div class="divider"></div>
 
@@ -483,6 +486,184 @@
     let tradeJournal = loadJournalFromStorage();
     let slPriceLine = null;
     let targetPriceLine = null;
+
+    // Session-only in-memory candle store (avoids browser localStorage size limits)
+    const sessionCustomCandles = {};
+
+    function getSessionDatasetKey(ticker, tf) {
+      return `${resolveTickerCode(ticker)}_${String(tf || "").toUpperCase()}`;
+    }
+
+    function updateClearCsvButtonVisibility() {
+      const btn = document.getElementById("clearSessionCsvBtn");
+      if (!btn) return;
+      const key = getSessionDatasetKey(currentTickerCode, activeInterval);
+      btn.style.display = sessionCustomCandles[key]?.length ? "inline-block" : "none";
+    }
+
+    function clearSessionCsvForCurrent() {
+      const key = getSessionDatasetKey(currentTickerCode, activeInterval);
+      delete sessionCustomCandles[key];
+      updateClearCsvButtonVisibility();
+      loadChartData();
+    }
+
+    function triggerCsvImport() {
+      const input = document.getElementById("csvFileInput");
+      if (input) {
+        input.value = "";
+        input.click();
+      }
+    }
+
+    function parseTimestampToUnixSeconds(rawTime) {
+      if (rawTime === undefined || rawTime === null) return NaN;
+      const trimmed = String(rawTime).trim();
+      if (!trimmed) return NaN;
+
+      if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+        const num = Number(trimmed);
+        if (!Number.isFinite(num)) return NaN;
+        return num > 1e12 ? Math.floor(num / 1000) : Math.floor(num);
+      }
+
+      const normalized = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
+      const parsedMs = Date.parse(normalized);
+      if (Number.isFinite(parsedMs)) {
+        return Math.floor(parsedMs / 1000);
+      }
+      return NaN;
+    }
+
+    function parseCsvTextToCandles(csvText) {
+      const lines = csvText
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line.length > 0);
+
+      if (!lines.length) return [];
+
+      const delimiter = lines[0].includes("\t") ? "\t" : (lines[0].includes(";") ? ";" : ",");
+      const firstCells = lines[0].split(delimiter).map(c => c.trim().toLowerCase().replace(/^["']|["']$/g, ""));
+
+      const hasHeader = firstCells.some(c => ["time", "timestamp", "date", "datetime", "open", "close"].includes(c));
+      let timeIdx = 0, openIdx = 1, highIdx = 2, lowIdx = 3, closeIdx = 4, volIdx = 5;
+
+      if (hasHeader) {
+        const tCol = firstCells.findIndex(c => ["time", "timestamp", "date", "datetime"].includes(c));
+        const oCol = firstCells.findIndex(c => c === "open");
+        const hCol = firstCells.findIndex(c => c === "high");
+        const lCol = firstCells.findIndex(c => c === "low");
+        const cCol = firstCells.findIndex(c => c === "close");
+        const vCol = firstCells.findIndex(c => ["volume", "vol"].includes(c));
+        if (tCol >= 0) timeIdx = tCol;
+        if (oCol >= 0) openIdx = oCol;
+        if (hCol >= 0) highIdx = hCol;
+        if (lCol >= 0) lowIdx = lCol;
+        if (cCol >= 0) closeIdx = cCol;
+        if (vCol >= 0) volIdx = vCol;
+      }
+
+      const startRow = hasHeader ? 1 : 0;
+      const parsed = [];
+
+      for (let i = startRow; i < lines.length; i++) {
+        const cols = lines[i].split(delimiter).map(c => c.trim().replace(/^["']|["']$/g, ""));
+        const unixTime = parseTimestampToUnixSeconds(cols[timeIdx]);
+        const open = Number(cols[openIdx]);
+        const high = Number(cols[highIdx]);
+        const low = Number(cols[lowIdx]);
+        const close = Number(cols[closeIdx]);
+        const volume = cols[volIdx] !== undefined && cols[volIdx] !== "" ? Number(cols[volIdx]) : 0;
+
+        if (
+          !Number.isFinite(unixTime) || unixTime <= 0 ||
+          !Number.isFinite(open) || !Number.isFinite(high) ||
+          !Number.isFinite(low) || !Number.isFinite(close) ||
+          high < low
+        ) {
+          continue;
+        }
+
+        parsed.push({
+          time: unixTime,
+          open,
+          high,
+          low,
+          close,
+          volume: Number.isFinite(volume) ? volume : 0,
+        });
+      }
+
+      parsed.sort((a, b) => a.time - b.time);
+      const deduped = [];
+      for (const row of parsed) {
+        if (deduped.length && deduped[deduped.length - 1].time === row.time) {
+          deduped[deduped.length - 1] = row;
+        } else {
+          deduped.push(row);
+        }
+      }
+      return deduped;
+    }
+
+    function inferTickerAndTfFromFilename(filename, fallbackTicker, fallbackTf) {
+      const base = String(filename || "")
+        .replace(/\.[^/.]+$/, "")
+        .trim()
+        .toUpperCase();
+
+      let inferredTf = null;
+      let cleaned = base;
+      const tfMatch = base.match(/[_-](15M|1H|4H|1D)$/);
+      if (tfMatch) {
+        inferredTf = tfMatch[1].toLowerCase();
+        cleaned = base.slice(0, tfMatch.index);
+      }
+
+      const inferredTicker = cleaned ? resolveTickerCode(cleaned) : resolveTickerCode(fallbackTicker);
+      return {
+        ticker: inferredTicker || resolveTickerCode(fallbackTicker),
+        tf: inferredTf || fallbackTf,
+      };
+    }
+
+    async function handleCsvFilesSelected(event) {
+      const files = Array.from(event.target?.files || []);
+      if (!files.length) return;
+
+      const statusEl = document.getElementById("status");
+      const currentInputTicker = resolveTickerCode(document.getElementById("symbolInput").value || currentTickerCode || "ADANIENSOL");
+      let lastLoadedTicker = currentInputTicker;
+      let lastLoadedTf = activeInterval;
+      let importedCount = 0;
+
+      for (const file of files) {
+        const text = await file.text();
+        const candles = parseCsvTextToCandles(text);
+        if (!candles.length) continue;
+
+        const { ticker, tf } = inferTickerAndTfFromFilename(file.name, currentInputTicker, activeInterval);
+        const key = `${ticker}_${tf.toUpperCase()}`;
+        sessionCustomCandles[key] = candles;
+        importedCount++;
+        lastLoadedTicker = ticker;
+        lastLoadedTf = tf;
+      }
+
+      if (!importedCount) {
+        statusEl.textContent = "CSV import failed: no valid OHLC candles found.";
+        return;
+      }
+
+      document.getElementById("symbolInput").value = lastLoadedTicker;
+      activeInterval = lastLoadedTf;
+      document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tf === activeInterval);
+      });
+
+      await loadChartData();
+    }
 
     function loadJournalFromStorage() {
       try {
@@ -949,6 +1130,31 @@
       document.getElementById("pnlDisplay").innerHTML = 'Pos: <b>Flat</b> | P&amp;L: <span class="pos">0.00</span>';
     }
 
+    function applyCandlesToChart(candles, resolvedTicker, statusNote) {
+      fullCandles = candles;
+      fullEma9 = calculateEMA(fullCandles, 9);
+      fullEma21 = calculateEMA(fullCandles, 21);
+      fullEma200 = calculateEMA(fullCandles, 200);
+
+      fullVol = fullCandles.map(c => ({
+        time: c.time,
+        value: c.volume,
+        color: c.close >= c.open ? "rgba(255,255,255,0.45)" : "rgba(139,148,158,0.35)",
+      }));
+      fullVolSma = calculateSMA(fullVol, 20);
+
+      fullRsi14 = calculateRSI(fullCandles, 14);
+      fullRsiSma = calculateSMA(fullRsi14, 14);
+
+      position = null;
+      realizedPnl = 0;
+      document.getElementById("hudSymbol").textContent = `${resolvedTicker} · ${activeInterval.toUpperCase()} · NSE`;
+
+      resetFullChart();
+      updateClearCsvButtonVisibility();
+      document.getElementById("status").textContent = statusNote;
+    }
+
     async function loadChartData() {
       pauseReplay();
       toggleTargetCursorMode(false);
@@ -959,11 +1165,36 @@
       inputEl.value = resolvedTicker;
 
       const symbol = normalizeSymbol(resolvedTicker);
-      const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
-      const range = getRangeForInterval(fetchInterval);
       const statusEl = document.getElementById("status");
 
       renderWatchlist(resolvedTicker);
+      updateClearCsvButtonVisibility();
+
+      // Check session-memory CSV first (exact TF, or 1H resampled to 4H if on 4H)
+      const exactCsvKey = `${resolvedTicker}_${activeInterval.toUpperCase()}`;
+      const oneHourCsvKey = `${resolvedTicker}_1H`;
+      let csvCandles = sessionCustomCandles[exactCsvKey];
+      let fromResampled1hCsv = false;
+
+      if ((!csvCandles || !csvCandles.length) && activeInterval === "4h" && sessionCustomCandles[oneHourCsvKey]?.length) {
+        csvCandles = resampleTo4H(sessionCustomCandles[oneHourCsvKey]);
+        fromResampled1hCsv = true;
+      }
+
+      if (csvCandles && csvCandles.length) {
+        clearChartState(resolvedTicker);
+        const srcLabel = fromResampled1hCsv ? "Session CSV (1H→4H)" : "Session CSV";
+        applyCandlesToChart(
+          csvCandles,
+          resolvedTicker,
+          `Loaded ${fullCandles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${srcLabel}`
+        );
+        return;
+      }
+
+      // Automatic fallback to live worker endpoint when no session CSV is loaded
+      const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
+      const range = getRangeForInterval(fetchInterval);
       statusEl.textContent = `Loading ${symbol} (${activeInterval.toUpperCase()}) online...`;
 
       clearChartState(resolvedTicker);
@@ -973,30 +1204,16 @@
         const data = await res.json();
         if (data.error || !data.candles?.length) throw new Error(data.error || "No candle data found");
 
-        fullCandles = activeInterval === "4h" ? resampleTo4H(data.candles) : data.candles;
-        fullEma9 = calculateEMA(fullCandles, 9);
-        fullEma21 = calculateEMA(fullCandles, 21);
-        fullEma200 = calculateEMA(fullCandles, 200);
-
-        fullVol = fullCandles.map(c => ({
-          time: c.time,
-          value: c.volume,
-          color: c.close >= c.open ? "rgba(255,255,255,0.45)" : "rgba(139,148,158,0.35)",
-        }));
-        fullVolSma = calculateSMA(fullVol, 20);
-
-        fullRsi14 = calculateRSI(fullCandles, 14);
-        fullRsiSma = calculateSMA(fullRsi14, 14);
-
-        position = null;
-        realizedPnl = 0;
-        document.getElementById("hudSymbol").textContent = `${resolvedTicker} · ${activeInterval.toUpperCase()} · NSE`;
-
-        resetFullChart();
+        const candles = activeInterval === "4h" ? resampleTo4H(data.candles) : data.candles;
         const spanNote = (activeInterval === "1h" || activeInterval === "4h") ? " (max ~2y on Yahoo)" : "";
-        statusEl.textContent = `Loaded ${fullCandles.length} bars for ${data.symbol}${spanNote}`;
+        applyCandlesToChart(
+          candles,
+          resolvedTicker,
+          `Loaded ${candles.length} bars for ${data.symbol}${spanNote}`
+        );
       } catch (err) {
         clearChartState(resolvedTicker);
+        updateClearCsvButtonVisibility();
         statusEl.textContent = `Error: ${err.message}`;
       }
     }
