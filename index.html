@@ -1359,7 +1359,16 @@
       }
 
       if (position && position.side !== side) closePaperPosition();
-      if (!position) {
+      if (position && position.side === side) {
+        const totalQty = position.qty + qty;
+        const avgEntry = ((position.entry * position.qty) + (c.close * qty)) / totalQty;
+        position.qty = totalQty;
+        position.entry = avgEntry;
+        if (stopLoss !== null) position.stopLoss = stopLoss;
+        if (target !== null) position.target = target;
+        toggleTargetCursorMode(false);
+        updateTradeMarker();
+      } else if (!position) {
         position = {
           side,
           qty,
