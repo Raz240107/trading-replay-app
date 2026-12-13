@@ -130,6 +130,7 @@
     .journal-view {
       flex: 1;
       overflow-y: auto;
+      min-height: 0;
       padding: 18px 20px;
       background: #0b0e11;
       display: flex;
@@ -210,6 +211,8 @@
       border: 1px solid #2a2e39;
       border-radius: 8px;
       overflow: auto;
+      max-height: 340px;
+      min-height: 180px;
     }
     table {
       width: 100%;
@@ -314,6 +317,7 @@
     <div class="divider"></div>
 
     <button id="playBtn" onclick="togglePlay()">▶ Play</button>
+    <button onclick="stepBackward()" title="Left Arrow Key">⏮ Back</button>
     <button onclick="stepForward()" title="Right Arrow Key">⏭ Step</button>
     <select id="speedSelect">
       <option value="1000">1x (1s)</option>
@@ -1299,6 +1303,12 @@
       updateStatusBar();
     }
 
+    function stepBackward() {
+      pauseReplay();
+      if (currentIndex <= 1 || !fullCandles.length) return;
+      sliceToIndex(currentIndex - 1);
+    }
+
     function togglePlay() {
       if (playTimer) {
         pauseReplay();
@@ -1359,16 +1369,7 @@
       }
 
       if (position && position.side !== side) closePaperPosition();
-      if (position && position.side === side) {
-        const totalQty = position.qty + qty;
-        const avgEntry = ((position.entry * position.qty) + (c.close * qty)) / totalQty;
-        position.qty = totalQty;
-        position.entry = avgEntry;
-        if (stopLoss !== null) position.stopLoss = stopLoss;
-        if (target !== null) position.target = target;
-        toggleTargetCursorMode(false);
-        updateTradeMarker();
-      } else if (!position) {
+      if (!position) {
         position = {
           side,
           qty,
@@ -1713,6 +1714,9 @@
       if (e.key === "Escape" && isTargetCursorMode) {
         toggleTargetCursorMode(false);
         return;
+      }
+      if (e.key === "ArrowLeft" && document.activeElement.tagName !== "INPUT") {
+        stepBackward();
       }
       if (e.key === "ArrowRight" && document.activeElement.tagName !== "INPUT") {
         stepForward();
