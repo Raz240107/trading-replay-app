@@ -7,7 +7,7 @@
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #0b0e11; color: #e6edf3; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    body { background: #0b0e11; color: #e6edf3; display: flex; flex-direction: column; min-height: 100vh; overflow-y: auto; overflow-x: hidden; }
 
     .topbar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -49,7 +49,7 @@
     .neg { color: #f85149; font-weight: 600; }
     #status { font-size: 12px; color: #8b949e; margin-left: auto; }
 
-    .workspace { display: flex; flex: 1; overflow: hidden; }
+    .workspace { display: flex; height: calc(100vh - 84px); min-height: 520px; overflow: hidden; }
     .workspace.hidden { display: none; }
     .chart-column { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
@@ -129,8 +129,6 @@
     /* Dedicated Journal Dashboard */
     .journal-view {
       flex: 1;
-      overflow-y: auto;
-      min-height: 0;
       padding: 18px 20px;
       background: #0b0e11;
       display: flex;
@@ -210,9 +208,7 @@
       background: #131722;
       border: 1px solid #2a2e39;
       border-radius: 8px;
-      overflow: auto;
-      max-height: 340px;
-      min-height: 180px;
+      overflow-x: auto;
     }
     table {
       width: 100%;
