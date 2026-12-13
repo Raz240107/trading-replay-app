@@ -115,16 +115,71 @@
     .rsi-label { position: absolute; top: 4px; left: 14px; z-index: 10; font-size: 11.5px; color: #b2b5be; pointer-events: none; }
 
     .watchlist {
-      width: 220px; background: #131722; border-left: 1px solid #2a2e39;
-      display: flex; flex-direction: column; overflow-y: auto;
+      width: 268px; background: #131722; border-left: 1px solid #2a2e39;
+      display: flex; flex-direction: column; overflow: hidden;
     }
-    .wl-head { padding: 10px 12px; font-size: 12.5px; font-weight: 600; border-bottom: 1px solid #2a2e39; color: #d1d4dc; }
+    .wl-head {
+      padding: 9px 11px; font-size: 12.5px; font-weight: 700;
+      border-bottom: 1px solid #2a2e39; color: #e6edf3;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .wl-head-actions { display: flex; align-items: center; gap: 4px; }
+    .wl-mini-btn {
+      background: #1e222d; border: 1px solid #2a2e39; color: #c9d1d9;
+      padding: 2px 6px; border-radius: 4px; font-size: 11px; line-height: 1.2;
+    }
+    .wl-mini-btn:hover { background: #2a2e39; color: #fff; }
+    .wl-mini-btn.danger:hover { color: #ff7b72; border-color: rgba(248, 81, 73, 0.45); background: rgba(248, 81, 73, 0.14); }
+    .wl-tabs {
+      display: flex; align-items: center; gap: 4px; padding: 6px 8px;
+      border-bottom: 1px solid #2a2e39; background: #0f131c; overflow-x: auto;
+    }
+    .wl-tab {
+      background: #171c29; border: 1px solid #2a2e39; color: #8b949e;
+      padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
+    }
+    .wl-tab:hover { color: #fff; background: #1e222d; }
+    .wl-tab.active {
+      background: #1f6feb; border-color: #388bfd; color: #fff;
+    }
+    .wl-add-bar {
+      display: flex; align-items: center; gap: 5px; padding: 7px 8px;
+      border-bottom: 1px solid #2a2e39; background: #131722;
+    }
+    .wl-add-bar input {
+      flex: 1; min-width: 0; background: #0b0e11; border: 1px solid #2a2e39;
+      color: #fff; padding: 4px 7px; border-radius: 5px; font-size: 11.5px;
+      text-transform: uppercase;
+    }
+    .wl-add-bar button {
+      padding: 4px 8px; font-size: 11.5px; font-weight: 600;
+    }
+    .wl-list-scroll {
+      flex: 1; overflow-y: auto;
+    }
     .wl-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 12px; border-bottom: 1px solid #1e222d; cursor: pointer; font-size: 12.5px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 8px 10px 8px 12px; border-bottom: 1px solid #1e222d; cursor: pointer; font-size: 12.5px;
     }
     .wl-item:hover { background: #1e222d; }
     .wl-item.active { background: #1e222d; border-left: 3px solid #2962ff; }
+    .wl-item-main {
+      display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0;
+    }
+    .wl-item-actions {
+      display: flex; align-items: center; gap: 4px;
+    }
+    .wl-rm-btn {
+      background: transparent; border: 1px solid transparent; color: #787b86;
+      padding: 1px 5px; border-radius: 4px; font-size: 11px; line-height: 1.2;
+    }
+    .wl-rm-btn:hover {
+      color: #ff7b72; border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.12);
+    }
+    .wl-empty {
+      padding: 18px 12px; text-align: center; color: #8b949e; font-size: 12px; line-height: 1.45;
+    }
 
     /* Dedicated Journal Dashboard */
     .journal-view {
@@ -361,8 +416,26 @@
     </div>
 
     <div class="watchlist">
-      <div class="wl-head">Watchlist (NSE)</div>
-      <div id="watchlistList"></div>
+      <div class="wl-head">
+        <span>Watchlist</span>
+        <div class="wl-head-actions">
+          <button class="wl-mini-btn" title="Create new watchlist" onclick="createWatchlistPrompt()">+ List</button>
+          <button class="wl-mini-btn" title="Rename active watchlist" onclick="renameActiveWatchlistPrompt()">Rename</button>
+          <button class="wl-mini-btn danger" title="Delete active watchlist" onclick="deleteActiveWatchlist()">Del List</button>
+        </div>
+      </div>
+      <div class="wl-tabs" id="watchlistTabs"></div>
+      <div class="wl-add-bar">
+        <input
+          type="text"
+          id="wlAddSymbolInput"
+          list="symbolSuggestions"
+          placeholder="+ Add stock (e.g. SAIL)"
+          onkeydown="if(event.key==='Enter') addStockToActiveWatchlist()"
+        />
+        <button class="primary" onclick="addStockToActiveWatchlist()">Add</button>
+      </div>
+      <div class="wl-list-scroll" id="watchlistList"></div>
     </div>
   </div>
 
@@ -454,10 +527,23 @@
   <script>
     const WORKER_URL = "https://replay-data-api.sr-25u10768.workers.dev";
     const JOURNAL_STORAGE_KEY = "tradeone_replay_journal_v1";
-    const WATCHLIST = [
-      "ADANIENSOL", "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
-      "COFORGE", "BHARTIARTL", "DEEPAKNTR", "PERSISTENT", "TECHM",
-      "DEEPAKFERT", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL"
+    const WATCHLIST_STORAGE_KEY = "tradeone_custom_watchlists_v1";
+    const DEFAULT_WATCHLISTS = [
+      {
+        id: "wl_chemical_it",
+        name: "Chemical & IT",
+        symbols: [
+          "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
+          "COFORGE", "DEEPAKNTR", "PERSISTENT", "TECHM", "DEEPAKFERT"
+        ],
+      },
+      {
+        id: "wl_core_nse",
+        name: "Core NSE",
+        symbols: [
+          "ADANIENSOL", "BHARTIARTL", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL"
+        ],
+      },
     ];
 
     const SYMBOL_ALIASES = {
@@ -467,9 +553,142 @@
     };
 
     const SUGGESTED_SYMBOLS = Array.from(new Set([
-      ...WATCHLIST,
-      "HSCL", "INFY", "WIPRO", "ICICIBANK", "SBIN", "TATAMOTORS", "LT", "SUNPHARMA"
+      ...DEFAULT_WATCHLISTS.flatMap(w => w.symbols),
+      "HSCL", "SAIL", "HBLENGINE", "INFY", "WIPRO", "ICICIBANK", "SBIN", "TATAMOTORS", "LT", "SUNPHARMA"
     ]));
+
+    let watchlistState = loadWatchlistsFromStorage();
+
+    function loadWatchlistsFromStorage() {
+      try {
+        const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (
+            parsed &&
+            Array.isArray(parsed.lists) &&
+            parsed.lists.length > 0
+          ) {
+            const cleanLists = parsed.lists.map((item, idx) => ({
+              id: item.id || `wl_${idx}_${Date.now()}`,
+              name: String(item.name || `Watchlist ${idx + 1}`).trim() || `Watchlist ${idx + 1}`,
+              symbols: Array.from(new Set(
+                (Array.isArray(item.symbols) ? item.symbols : [])
+                  .map(s => resolveTickerCode(String(s || "")))
+                  .filter(Boolean)
+              )),
+            }));
+            const activeId = cleanLists.some(l => l.id === parsed.activeId)
+              ? parsed.activeId
+              : cleanLists[0].id;
+            return { activeId, lists: cleanLists };
+          }
+        }
+      } catch (err) {
+        console.warn("Unable to read watchlists from localStorage:", err);
+      }
+      return {
+        activeId: DEFAULT_WATCHLISTS[0].id,
+        lists: DEFAULT_WATCHLISTS.map(w => ({ ...w, symbols: [...w.symbols] })),
+      };
+    }
+
+    function saveWatchlistsToStorage() {
+      try {
+        localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(watchlistState));
+      } catch (err) {
+        console.warn("Unable to save watchlists to localStorage:", err);
+      }
+    }
+
+    function getActiveWatchlist() {
+      const found = watchlistState.lists.find(l => l.id === watchlistState.activeId);
+      if (found) return found;
+      watchlistState.activeId = watchlistState.lists[0]?.id || "";
+      return watchlistState.lists[0] || null;
+    }
+
+    function selectWatchlistTab(listId) {
+      if (!watchlistState.lists.some(l => l.id === listId)) return;
+      watchlistState.activeId = listId;
+      saveWatchlistsToStorage();
+      renderWatchlist(currentTickerCode);
+    }
+
+    function createWatchlistPrompt() {
+      const nameRaw = prompt("Enter new watchlist name (e.g., Pharma & Auto, Swing Setups):");
+      if (nameRaw === null) return;
+      const cleanName = nameRaw.trim();
+      if (!cleanName) {
+        alert("Watchlist name cannot be empty.");
+        return;
+      }
+      const newList = {
+        id: `wl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        symbols: [],
+      };
+      watchlistState.lists.push(newList);
+      watchlistState.activeId = newList.id;
+      saveWatchlistsToStorage();
+      renderWatchlist(currentTickerCode);
+    }
+
+    function renameActiveWatchlistPrompt() {
+      const activeList = getActiveWatchlist();
+      if (!activeList) return;
+      const nameRaw = prompt("Rename watchlist:", activeList.name);
+      if (nameRaw === null) return;
+      const cleanName = nameRaw.trim();
+      if (!cleanName) {
+        alert("Watchlist name cannot be empty.");
+        return;
+      }
+      activeList.name = cleanName;
+      saveWatchlistsToStorage();
+      renderWatchlist(currentTickerCode);
+    }
+
+    function deleteActiveWatchlist() {
+      if (watchlistState.lists.length <= 1) {
+        alert("At least one watchlist must remain.");
+        return;
+      }
+      const activeList = getActiveWatchlist();
+      if (!activeList) return;
+      const confirmed = confirm(`Delete watchlist "${activeList.name}"?`);
+      if (!confirmed) return;
+      watchlistState.lists = watchlistState.lists.filter(l => l.id !== activeList.id);
+      watchlistState.activeId = watchlistState.lists[0].id;
+      saveWatchlistsToStorage();
+      renderWatchlist(currentTickerCode);
+    }
+
+    function addStockToActiveWatchlist() {
+      const activeList = getActiveWatchlist();
+      if (!activeList) return;
+      const input = document.getElementById("wlAddSymbolInput");
+      if (!input) return;
+      const raw = input.value.trim();
+      if (!raw) return;
+      const ticker = resolveTickerCode(raw);
+      if (!ticker) return;
+      if (!activeList.symbols.includes(ticker)) {
+        activeList.symbols.push(ticker);
+        saveWatchlistsToStorage();
+      }
+      input.value = "";
+      renderWatchlist(currentTickerCode);
+    }
+
+    function removeStockFromActiveWatchlist(event, symbolToRemove) {
+      event.stopPropagation();
+      const activeList = getActiveWatchlist();
+      if (!activeList) return;
+      activeList.symbols = activeList.symbols.filter(s => s !== symbolToRemove);
+      saveWatchlistsToStorage();
+      renderWatchlist(currentTickerCode);
+    }
 
     let activeInterval = "1d";
     let currentTickerCode = "ADANIENSOL";
@@ -733,10 +952,30 @@
     }
 
     function renderWatchlist(activeRaw) {
-      document.getElementById("watchlistList").innerHTML = WATCHLIST.map(sym => `
+      const activeList = getActiveWatchlist();
+      const tabsEl = document.getElementById("watchlistTabs");
+      const listEl = document.getElementById("watchlistList");
+      if (!tabsEl || !listEl || !activeList) return;
+
+      tabsEl.innerHTML = watchlistState.lists.map(wl => {
+        const safeName = wl.name.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return `<button class="wl-tab ${wl.id === activeList.id ? "active" : ""}" onclick="selectWatchlistTab('${wl.id}')" title="${safeName} (${wl.symbols.length})">${safeName}</button>`;
+      }).join("");
+
+      if (!activeList.symbols.length) {
+        listEl.innerHTML = `<div class="wl-empty">No stocks in <b>${activeList.name.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</b> yet.<br/>Type a symbol above and click <b>Add</b>.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = activeList.symbols.map(sym => `
         <div class="wl-item ${sym === activeRaw ? "active" : ""}" onclick="selectWatchlist('${sym}')">
-          <span><b>${sym}</b> <span style="color:#787b86;font-size:10px;">NSE</span></span>
-          <span style="color:#787b86;font-size:11px;">→</span>
+          <div class="wl-item-main">
+            <b>${sym}</b> <span style="color:#787b86;font-size:10px;">NSE</span>
+          </div>
+          <div class="wl-item-actions">
+            <span style="color:#787b86;font-size:11px;">→</span>
+            <button class="wl-rm-btn" title="Remove ${sym} from ${activeList.name}" onclick="removeStockFromActiveWatchlist(event, '${sym}')">✕</button>
+          </div>
         </div>
       `).join("");
     }
