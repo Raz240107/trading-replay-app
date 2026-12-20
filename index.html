@@ -60,7 +60,7 @@
     .hud-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
     .hud-symbol { font-weight: 700; font-size: 14px; color: #fff; }
     .hud-ohlc { color: #b2b5be; font-variant-numeric: tabular-nums; }
-    .hud-trades { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+    .hud-trades { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; }
     .hud-ind { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
 
     .target-range-box {
@@ -87,6 +87,50 @@
       box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
       white-space: nowrap;
     }
+
+    .ruler-box {
+      position: absolute;
+      z-index: 7;
+      pointer-events: none;
+      display: none;
+      background: rgba(56, 139, 253, 0.16);
+      border: 1px solid rgba(88, 166, 255, 0.85);
+    }
+    .ruler-tooltip {
+      position: fixed;
+      z-index: 61;
+      pointer-events: none;
+      display: none;
+      background: #1f6feb;
+      color: #ffffff;
+      border: 1px solid #79c0ff;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      line-height: 1.38;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+
+    .live-trade-pill {
+      position: absolute;
+      z-index: 9;
+      pointer-events: none;
+      display: none;
+      transform: translateY(-50%);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: rgba(19, 23, 34, 0.94);
+      border: 1px solid #2a2e39;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
+    }
+    .live-trade-pill.profit { border-color: rgba(63, 185, 80, 0.75); color: #3fb950; }
+    .live-trade-pill.loss { border-color: rgba(248, 81, 73, 0.75); color: #f85149; }
 
     .trade-tracker {
       display: none;
@@ -290,6 +334,7 @@
 
     <button class="primary" onclick="loadChartData()">Load Data</button>
     <button id="vpToggleBtn" class="active" onclick="toggleVolumeProfile()" title="Toggle white horizontal Volume Profile (uses 1H source when available)">📊 VP</button>
+    <button id="rulerBtn" onclick="toggleRulerMode()" title="Measure price %, bars, duration & volume between two clicks (Esc to clear)">📏 Ruler</button>
     <button onclick="triggerCsvImport()" title="Load 1H or 4H CSV candles into current session memory">📂 Import CSV</button>
     <button id="clearSessionCsvBtn" onclick="clearSessionCsvForCurrent()" title="Clear imported session CSV for current stock & timeframe and fall back to live data" style="display:none;">✕ CSV</button>
     <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple style="display:none;" onchange="handleCsvFilesSelected(event)" />
@@ -331,6 +376,8 @@
           <input type="number" id="targetInput" step="0.05" placeholder="Target" title="Optional Target" oninput="updateTargetPreviewLine()" style="width:68px; text-align:center;" />
           <button id="targetCursorBtn" onclick="toggleTargetCursorMode()" title="Pick Target with cursor and see % profit">🎯 Target</button>
           <button class="sell" id="btnSell" onclick="placePaperTrade('SHORT')">SELL @ —</button>
+          <input type="number" id="exitQtyInput" min="1" placeholder="Exit Q" title="Quantity to partially exit (defaults to full position)" style="width:60px; text-align:center;" />
+          <button onclick="partialExitPosition()" title="Exit only Exit Qty shares and keep the rest open">Exit Qty</button>
           <button onclick="closePaperPosition()">Flatten</button>
         </div>
         <div class="trade-tracker" id="tradeTracker"></div>
@@ -344,6 +391,8 @@
       <div id="price-chart">
         <canvas id="vp-canvas"></canvas>
         <div class="target-range-box" id="targetRangeBox"></div>
+        <div class="ruler-box" id="rulerBox"></div>
+        <div class="live-trade-pill" id="liveTradePill"></div>
       </div>
       <div id="vol-chart"></div>
       <div id="rsi-chart">
@@ -358,6 +407,7 @@
   </div>
 
   <div class="target-tooltip" id="targetTooltip"></div>
+  <div class="ruler-tooltip" id="rulerTooltip"></div>
 
   <div class="journal-view hidden" id="journalView">
     <div class="journal-header">
@@ -472,6 +522,9 @@
     let playTimer = null;
     let isCutMode = false;
     let isTargetCursorMode = false;
+    let isRulerMode = false;
+    let rulerAnchor = null;
+    let rulerHover = null;
     let showVolumeProfile = true;
     let vpRafPending = false;
     let position = null;
@@ -689,6 +742,7 @@
       if (isJournal) {
         pauseReplay();
         toggleTargetCursorMode(false);
+        toggleRulerMode(false);
       }
       document.getElementById("chartWorkspace").classList.toggle("hidden", isJournal);
       document.getElementById("journalView").classList.toggle("hidden", !isJournal);
@@ -758,6 +812,9 @@
     const vpCanvas = document.getElementById("vp-canvas");
     const targetRangeBox = document.getElementById("targetRangeBox");
     const targetTooltip = document.getElementById("targetTooltip");
+    const rulerBox = document.getElementById("rulerBox");
+    const rulerTooltip = document.getElementById("rulerTooltip");
+    const liveTradePill = document.getElementById("liveTradePill");
     const priceChart = LightweightCharts.createChart(priceContainer, baseChartOptions);
     const candleSeries = priceChart.addCandlestickSeries({
       upColor: "#ffffff",
@@ -803,7 +860,11 @@
         allCharts.forEach((other, oIdx) => {
           if (idx !== oIdx) other.timeScale().setVisibleLogicalRange(range);
         });
-        if (idx === 0) scheduleVolumeProfileDraw();
+        if (idx === 0) {
+          scheduleVolumeProfileDraw();
+          renderRulerOverlay();
+          updateLiveTradePill();
+        }
       });
     });
 
@@ -854,7 +915,6 @@
       const tStart = visibleSlice[0].time;
       const tEnd = visibleSlice[visibleSlice.length - 1].time;
 
-      // Prefer 1H session candles for tighter price-level accuracy on 4H charts
       let sourceCandles = visibleSlice;
       if (activeInterval === "4h") {
         const oneHourKey = `${currentTickerCode}_1H`;
@@ -933,10 +993,127 @@
       }
     }
 
-    // Re-draw profile when user drags price scale vertically
-    priceContainer.addEventListener("pointerup", scheduleVolumeProfileDraw);
-    priceContainer.addEventListener("wheel", scheduleVolumeProfileDraw, { passive: true });
+    priceContainer.addEventListener("pointerup", () => {
+      scheduleVolumeProfileDraw();
+      renderRulerOverlay();
+      updateLiveTradePill();
+    });
+    priceContainer.addEventListener("wheel", () => {
+      scheduleVolumeProfileDraw();
+      renderRulerOverlay();
+      updateLiveTradePill();
+    }, { passive: true });
     // ---------------------------------------------------------------------------
+
+    function formatCompactVol(v) {
+      if (!Number.isFinite(v) || v <= 0) return "0";
+      if (v >= 1e7) return `${(v / 1e7).toFixed(2)}Cr`;
+      if (v >= 1e5) return `${(v / 1e5).toFixed(2)}L`;
+      if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+      return String(Math.round(v));
+    }
+
+    function hideRulerOverlay() {
+      rulerBox.style.display = "none";
+      rulerTooltip.style.display = "none";
+    }
+
+    function clearRulerPoints() {
+      rulerAnchor = null;
+      rulerHover = null;
+      hideRulerOverlay();
+    }
+
+    function toggleRulerMode(forceState) {
+      isRulerMode = forceState !== undefined ? forceState : !isRulerMode;
+      if (isRulerMode) {
+        if (isCutMode) toggleCutMode(false);
+        if (isTargetCursorMode) toggleTargetCursorMode(false);
+      } else {
+        clearRulerPoints();
+      }
+      const btn = document.getElementById("rulerBtn");
+      btn.classList.toggle("active", isRulerMode);
+      priceContainer.style.cursor = isRulerMode ? "crosshair" : "default";
+    }
+
+    function renderRulerOverlay() {
+      if (!rulerAnchor) {
+        hideRulerOverlay();
+        return;
+      }
+      const endPt = rulerHover || rulerAnchor;
+      const x1 = priceChart.timeScale().timeToCoordinate(rulerAnchor.time);
+      const y1 = candleSeries.priceToCoordinate(rulerAnchor.price);
+      const x2 = priceChart.timeScale().timeToCoordinate(endPt.time);
+      const y2 = candleSeries.priceToCoordinate(endPt.price);
+      if ([x1, y1, x2, y2].some(v => v === null || !Number.isFinite(v))) {
+        hideRulerOverlay();
+        return;
+      }
+
+      const left = Math.min(x1, x2);
+      const width = Math.max(6, Math.abs(x2 - x1));
+      const top = Math.min(y1, y2);
+      const height = Math.max(4, Math.abs(y2 - y1));
+
+      rulerBox.style.display = "block";
+      rulerBox.style.left = `${left}px`;
+      rulerBox.style.top = `${top}px`;
+      rulerBox.style.width = `${width}px`;
+      rulerBox.style.height = `${height}px`;
+
+      const ptsDiff = endPt.price - rulerAnchor.price;
+      const pctDiff = rulerAnchor.price !== 0 ? (ptsDiff / rulerAnchor.price) * 100 : 0;
+      const loIdx = Math.max(0, Math.min(rulerAnchor.index, endPt.index));
+      const hiIdx = Math.min(fullCandles.length - 1, Math.max(rulerAnchor.index, endPt.index));
+      const bars = Math.max(0, hiIdx - loIdx);
+      const sec = Math.abs(endPt.time - rulerAnchor.time);
+      let volSum = 0;
+      for (let i = loIdx; i <= hiIdx; i++) volSum += Number(fullCandles[i]?.volume || 0);
+
+      const signPts = ptsDiff >= 0 ? "+" : "";
+      const signPct = pctDiff >= 0 ? "+" : "";
+      const rect = priceContainer.getBoundingClientRect();
+      const tipLeft = Math.min(window.innerWidth - 250, rect.left + Math.max(x1, x2) + 12);
+      const tipTop = Math.max(10, rect.top + top - 8);
+
+      rulerTooltip.style.display = "block";
+      rulerTooltip.style.left = `${tipLeft}px`;
+      rulerTooltip.style.top = `${tipTop}px`;
+      rulerTooltip.innerHTML = `
+        <div><b>${signPts}${ptsDiff.toFixed(2)} (${signPct}${pctDiff.toFixed(2)}%)</b></div>
+        <div>${bars} bars · ${formatDuration(sec)} · Vol ${formatCompactVol(volSum)}</div>
+      `;
+    }
+
+    function updateLiveTradePill() {
+      const activeCandle = fullCandles[currentIndex - 1];
+      if (!position || !activeCandle || document.getElementById("journalView").classList.contains("hidden") === false) {
+        liveTradePill.style.display = "none";
+        return;
+      }
+      const y = candleSeries.priceToCoordinate(activeCandle.close);
+      const x = priceChart.timeScale().timeToCoordinate(activeCandle.time);
+      if (y === null || x === null || !Number.isFinite(y) || !Number.isFinite(x)) {
+        liveTradePill.style.display = "none";
+        return;
+      }
+      const diffPerShare = position.side === "LONG"
+        ? (activeCandle.close - position.entry)
+        : (position.entry - activeCandle.close);
+      const unreal = diffPerShare * position.qty;
+      const pctChg = (diffPerShare / position.entry) * 100;
+      const isProfit = unreal >= 0;
+      const sign = isProfit ? "+" : "";
+      const maxLeft = Math.max(12, priceContainer.clientWidth - 215);
+
+      liveTradePill.style.display = "block";
+      liveTradePill.style.left = `${Math.min(maxLeft, x + 12)}px`;
+      liveTradePill.style.top = `${Math.max(18, Math.min(priceContainer.clientHeight - 18, y))}px`;
+      liveTradePill.className = `live-trade-pill ${isProfit ? "profit" : "loss"}`;
+      liveTradePill.textContent = `${position.side} ${position.qty}: ${sign}${unreal.toFixed(2)} (${sign}${pctChg.toFixed(2)}%)`;
+    }
 
     function hideTargetCursorOverlay() {
       targetRangeBox.style.display = "none";
@@ -989,7 +1166,10 @@
 
     function toggleTargetCursorMode(forceState) {
       isTargetCursorMode = forceState !== undefined ? forceState : !isTargetCursorMode;
-      if (isTargetCursorMode && isCutMode) toggleCutMode(false);
+      if (isTargetCursorMode) {
+        if (isCutMode) toggleCutMode(false);
+        if (isRulerMode) toggleRulerMode(false);
+      }
       const btn = document.getElementById("targetCursorBtn");
       btn.classList.toggle("active", isTargetCursorMode);
       priceContainer.style.cursor = isTargetCursorMode ? "crosshair" : "default";
@@ -997,6 +1177,22 @@
     }
 
     priceContainer.addEventListener("mousemove", e => {
+      if (isRulerMode && rulerAnchor && fullCandles.length) {
+        const rect = priceContainer.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const hoveredPrice = candleSeries.coordinateToPrice(y);
+        const hoveredTime = priceChart.timeScale().coordinateToTime(x);
+        if (hoveredPrice !== null && Number.isFinite(hoveredPrice) && hoveredTime !== null) {
+          let idx = fullCandles.findIndex(c => c.time >= hoveredTime);
+          if (idx < 0) idx = currentIndex - 1;
+          idx = Math.max(0, Math.min(idx, currentIndex - 1));
+          const c = fullCandles[idx] || fullCandles[currentIndex - 1];
+          rulerHover = { time: c.time, price: hoveredPrice, index: idx };
+          renderRulerOverlay();
+        }
+      }
+
       if (!isTargetCursorMode || !fullCandles.length) {
         hideTargetCursorOverlay();
         return;
@@ -1071,6 +1267,25 @@
         if (idx > 0) {
           sliceToIndex(idx);
           toggleCutMode(false);
+        }
+        return;
+      }
+      if (isRulerMode && param.point) {
+        const clickedPrice = candleSeries.coordinateToPrice(param.point.y);
+        let idx = fullCandles.findIndex(c => c.time >= param.time);
+        if (idx < 0) idx = currentIndex - 1;
+        idx = Math.max(0, Math.min(idx, currentIndex - 1));
+        const c = fullCandles[idx] || fullCandles[currentIndex - 1];
+        if (clickedPrice !== null && Number.isFinite(clickedPrice) && c) {
+          if (!rulerAnchor) {
+            rulerAnchor = { time: c.time, price: clickedPrice, index: idx };
+            rulerHover = { time: c.time, price: clickedPrice, index: idx };
+            renderRulerOverlay();
+          } else {
+            rulerHover = { time: c.time, price: clickedPrice, index: idx };
+            renderRulerOverlay();
+            rulerAnchor = null;
+          }
         }
         return;
       }
@@ -1170,7 +1385,7 @@
         position: isLong ? "belowBar" : "aboveBar",
         color: isLong ? "#3fb950" : "#f85149",
         shape: isLong ? "arrowUp" : "arrowDown",
-        text: `${position.side} @ ${position.entry.toFixed(2)}`,
+        text: `${position.side} ${position.qty} @ ${position.entry.toFixed(2)}`,
       }]);
       if (position.stopLoss !== null) {
         slPriceLine = candleSeries.createPriceLine({
@@ -1227,7 +1442,9 @@
       currentIndex = 0;
       position = null;
       realizedPnl = 0;
+      clearRulerPoints();
       hideTargetCursorOverlay();
+      liveTradePill.style.display = "none";
 
       candleSeries.setData([]);
       updateTradeMarker();
@@ -1285,6 +1502,7 @@
     async function loadChartData() {
       pauseReplay();
       toggleTargetCursorMode(false);
+      toggleRulerMode(false);
       const inputEl = document.getElementById("symbolInput");
       const rawInput = inputEl.value.trim().toUpperCase() || "ADANIENSOL";
       const resolvedTicker = resolveTickerCode(rawInput);
@@ -1297,7 +1515,6 @@
       renderWatchlist(resolvedTicker);
       updateClearCsvButtonVisibility();
 
-      // Check session-memory CSV first (exact TF, or 1H resampled to 4H if on 4H)
       const exactCsvKey = `${resolvedTicker}_${activeInterval.toUpperCase()}`;
       const oneHourCsvKey = `${resolvedTicker}_1H`;
       let csvCandles = sessionCustomCandles[exactCsvKey];
@@ -1319,7 +1536,6 @@
         return;
       }
 
-      // Automatic fallback to live worker endpoint when no session CSV is loaded
       const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
       const range = getRangeForInterval(fetchInterval);
       statusEl.textContent = `Loading ${symbol} (${activeInterval.toUpperCase()}) online...`;
@@ -1367,6 +1583,7 @@
       updateTradeMarker();
       updateStatusBar();
       scheduleVolumeProfileDraw();
+      renderRulerOverlay();
     }
 
     function applyCutoffInput() {
@@ -1459,7 +1676,10 @@
 
     function toggleCutMode(forceState) {
       isCutMode = forceState !== undefined ? forceState : !isCutMode;
-      if (isCutMode && isTargetCursorMode) toggleTargetCursorMode(false);
+      if (isCutMode) {
+        if (isTargetCursorMode) toggleTargetCursorMode(false);
+        if (isRulerMode) toggleRulerMode(false);
+      }
       const btn = document.getElementById("cutModeBtn");
       btn.classList.toggle("active", isCutMode);
       priceContainer.style.cursor = isCutMode ? "crosshair" : "default";
@@ -1513,6 +1733,55 @@
       updateStatusBar();
     }
 
+    function partialExitPosition(overrideExitPrice = null) {
+      const c = fullCandles[currentIndex - 1];
+      if (!position || !c) return;
+      const rawExitQty = document.getElementById("exitQtyInput")?.value.trim();
+      const requestedQty = rawExitQty ? Math.floor(Number(rawExitQty)) : position.qty;
+      if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
+        alert("Enter a valid positive Exit Qty.");
+        return;
+      }
+      if (requestedQty >= position.qty) {
+        closePaperPosition(overrideExitPrice);
+        return;
+      }
+
+      const exitPrice = overrideExitPrice !== null ? Number(overrideExitPrice) : c.close;
+      const diffPerShare = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
+      const pnlAmount = Number((diffPerShare * requestedQty).toFixed(2));
+      const pnlPct = Number((((diffPerShare / position.entry) * 100) || 0).toFixed(2));
+      const elapsedSec = Math.max(0, c.time - position.entryTime);
+
+      realizedPnl += pnlAmount;
+      position.qty -= requestedQty;
+
+      tradeJournal.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        symbol: position.symbol || currentTickerCode,
+        timeframe: position.timeframe || activeInterval.toUpperCase(),
+        side: position.side,
+        qty: requestedQty,
+        entryPrice: Number(position.entry.toFixed(2)),
+        exitPrice: Number(exitPrice.toFixed(2)),
+        pnlAmount,
+        pnlPct,
+        duration: formatDuration(elapsedSec),
+        durationDays: Number((elapsedSec / 86400).toFixed(4)),
+        entryTime: formatBarTime(position.entryTime),
+        exitTime: formatBarTime(c.time),
+        closedAt: new Date().toISOString(),
+      });
+
+      saveJournalToStorage();
+      document.getElementById("exitQtyInput").value = "";
+      updateTradeMarker();
+      updateStatusBar();
+      if (!document.getElementById("journalView").classList.contains("hidden")) {
+        renderJournalDashboard();
+      }
+    }
+
     function closePaperPosition(overrideExitPrice = null) {
       const c = fullCandles[currentIndex - 1];
       if (!position || !c) return;
@@ -1545,6 +1814,7 @@
 
       saveJournalToStorage();
       position = null;
+      document.getElementById("exitQtyInput").value = "";
       updateTradeMarker();
       updateStatusBar();
       if (!document.getElementById("journalView").classList.contains("hidden")) {
@@ -1828,6 +2098,7 @@
 
       const dt = formatBarTime(activeCandle.time);
       document.getElementById("status").textContent = `Bar ${currentIndex}/${fullCandles.length} | ${dt} IST`;
+      updateLiveTradePill();
     }
 
     function resizeAllCharts() {
@@ -1835,12 +2106,14 @@
       volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
       scheduleVolumeProfileDraw();
+      renderRulerOverlay();
+      updateLiveTradePill();
     }
 
     window.addEventListener("keydown", e => {
-      if (e.key === "Escape" && isTargetCursorMode) {
-        toggleTargetCursorMode(false);
-        return;
+      if (e.key === "Escape") {
+        if (isTargetCursorMode) { toggleTargetCursorMode(false); return; }
+        if (isRulerMode || rulerAnchor) { toggleRulerMode(false); return; }
       }
       if (e.key === "ArrowLeft" && document.activeElement.tagName !== "INPUT") {
         stepBackward();
