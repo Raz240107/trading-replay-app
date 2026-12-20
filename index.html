@@ -110,76 +110,29 @@
     }
 
     #price-chart { flex: 3.2; width: 100%; position: relative; }
+    #vp-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
     #vol-chart { flex: 0.9; width: 100%; border-top: 1px solid #1e222d; }
     #rsi-chart { flex: 1.2; width: 100%; border-top: 1px solid #1e222d; position: relative; }
     .rsi-label { position: absolute; top: 4px; left: 14px; z-index: 10; font-size: 11.5px; color: #b2b5be; pointer-events: none; }
 
     .watchlist {
-      width: 268px; background: #131722; border-left: 1px solid #2a2e39;
-      display: flex; flex-direction: column; overflow: hidden;
+      width: 220px; background: #131722; border-left: 1px solid #2a2e39;
+      display: flex; flex-direction: column; overflow-y: auto;
     }
-    .wl-head {
-      padding: 9px 11px; font-size: 12.5px; font-weight: 700;
-      border-bottom: 1px solid #2a2e39; color: #e6edf3;
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-    }
-    .wl-head-actions { display: flex; align-items: center; gap: 4px; }
-    .wl-mini-btn {
-      background: #1e222d; border: 1px solid #2a2e39; color: #c9d1d9;
-      padding: 2px 6px; border-radius: 4px; font-size: 11px; line-height: 1.2;
-    }
-    .wl-mini-btn:hover { background: #2a2e39; color: #fff; }
-    .wl-mini-btn.danger:hover { color: #ff7b72; border-color: rgba(248, 81, 73, 0.45); background: rgba(248, 81, 73, 0.14); }
-    .wl-tabs {
-      display: flex; align-items: center; gap: 4px; padding: 6px 8px;
-      border-bottom: 1px solid #2a2e39; background: #0f131c; overflow-x: auto;
-    }
-    .wl-tab {
-      background: #171c29; border: 1px solid #2a2e39; color: #8b949e;
-      padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 600;
-      white-space: nowrap; cursor: pointer;
-    }
-    .wl-tab:hover { color: #fff; background: #1e222d; }
-    .wl-tab.active {
-      background: #1f6feb; border-color: #388bfd; color: #fff;
-    }
-    .wl-add-bar {
-      display: flex; align-items: center; gap: 5px; padding: 7px 8px;
-      border-bottom: 1px solid #2a2e39; background: #131722;
-    }
-    .wl-add-bar input {
-      flex: 1; min-width: 0; background: #0b0e11; border: 1px solid #2a2e39;
-      color: #fff; padding: 4px 7px; border-radius: 5px; font-size: 11.5px;
-      text-transform: uppercase;
-    }
-    .wl-add-bar button {
-      padding: 4px 8px; font-size: 11.5px; font-weight: 600;
-    }
-    .wl-list-scroll {
-      flex: 1; overflow-y: auto;
-    }
+    .wl-head { padding: 10px 12px; font-size: 12.5px; font-weight: 600; border-bottom: 1px solid #2a2e39; color: #d1d4dc; }
     .wl-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      padding: 8px 10px 8px 12px; border-bottom: 1px solid #1e222d; cursor: pointer; font-size: 12.5px;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; border-bottom: 1px solid #1e222d; cursor: pointer; font-size: 12.5px;
     }
     .wl-item:hover { background: #1e222d; }
     .wl-item.active { background: #1e222d; border-left: 3px solid #2962ff; }
-    .wl-item-main {
-      display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0;
-    }
-    .wl-item-actions {
-      display: flex; align-items: center; gap: 4px;
-    }
-    .wl-rm-btn {
-      background: transparent; border: 1px solid transparent; color: #787b86;
-      padding: 1px 5px; border-radius: 4px; font-size: 11px; line-height: 1.2;
-    }
-    .wl-rm-btn:hover {
-      color: #ff7b72; border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.12);
-    }
-    .wl-empty {
-      padding: 18px 12px; text-align: center; color: #8b949e; font-size: 12px; line-height: 1.45;
-    }
 
     /* Dedicated Journal Dashboard */
     .journal-view {
@@ -247,17 +200,8 @@
       flex-direction: column;
       gap: 6px;
     }
-    .summary-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: #fff;
-    }
-    .summary-line {
-      font-size: 12.5px;
-      color: #c9d1d9;
-      line-height: 1.5;
-      font-variant-numeric: tabular-nums;
-    }
+    .summary-title { font-size: 13px; font-weight: 700; color: #fff; }
+    .summary-line { font-size: 12.5px; color: #c9d1d9; line-height: 1.5; font-variant-numeric: tabular-nums; }
 
     .table-wrap {
       background: #131722;
@@ -265,12 +209,7 @@
       border-radius: 8px;
       overflow-x: auto;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-      font-variant-numeric: tabular-nums;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     th, td {
       padding: 10px 12px;
       text-align: left;
@@ -316,12 +255,7 @@
       border-color: rgba(248, 81, 73, 0.4);
       background: rgba(248, 81, 73, 0.12);
     }
-    .empty-state {
-      padding: 36px 16px;
-      text-align: center;
-      color: #8b949e;
-      font-size: 13px;
-    }
+    .empty-state { padding: 36px 16px; text-align: center; color: #8b949e; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -355,6 +289,7 @@
     </div>
 
     <button class="primary" onclick="loadChartData()">Load Data</button>
+    <button id="vpToggleBtn" class="active" onclick="toggleVolumeProfile()" title="Toggle white horizontal Volume Profile (uses 1H source when available)">📊 VP</button>
     <button onclick="triggerCsvImport()" title="Load 1H or 4H CSV candles into current session memory">📂 Import CSV</button>
     <button id="clearSessionCsvBtn" onclick="clearSessionCsvForCurrent()" title="Clear imported session CSV for current stock & timeframe and fall back to live data" style="display:none;">✕ CSV</button>
     <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple style="display:none;" onchange="handleCsvFilesSelected(event)" />
@@ -407,6 +342,7 @@
       </div>
 
       <div id="price-chart">
+        <canvas id="vp-canvas"></canvas>
         <div class="target-range-box" id="targetRangeBox"></div>
       </div>
       <div id="vol-chart"></div>
@@ -416,26 +352,8 @@
     </div>
 
     <div class="watchlist">
-      <div class="wl-head">
-        <span>Watchlist</span>
-        <div class="wl-head-actions">
-          <button class="wl-mini-btn" title="Create new watchlist" onclick="createWatchlistPrompt()">+ List</button>
-          <button class="wl-mini-btn" title="Rename active watchlist" onclick="renameActiveWatchlistPrompt()">Rename</button>
-          <button class="wl-mini-btn danger" title="Delete active watchlist" onclick="deleteActiveWatchlist()">Del List</button>
-        </div>
-      </div>
-      <div class="wl-tabs" id="watchlistTabs"></div>
-      <div class="wl-add-bar">
-        <input
-          type="text"
-          id="wlAddSymbolInput"
-          list="symbolSuggestions"
-          placeholder="+ Add stock (e.g. SAIL)"
-          onkeydown="if(event.key==='Enter') addStockToActiveWatchlist()"
-        />
-        <button class="primary" onclick="addStockToActiveWatchlist()">Add</button>
-      </div>
-      <div class="wl-list-scroll" id="watchlistList"></div>
+      <div class="wl-head">Watchlist (NSE)</div>
+      <div id="watchlistList"></div>
     </div>
   </div>
 
@@ -527,23 +445,10 @@
   <script>
     const WORKER_URL = "https://replay-data-api.sr-25u10768.workers.dev";
     const JOURNAL_STORAGE_KEY = "tradeone_replay_journal_v1";
-    const WATCHLIST_STORAGE_KEY = "tradeone_custom_watchlists_v1";
-    const DEFAULT_WATCHLISTS = [
-      {
-        id: "wl_chemical_it",
-        name: "Chemical & IT",
-        symbols: [
-          "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
-          "COFORGE", "DEEPAKNTR", "PERSISTENT", "TECHM", "DEEPAKFERT"
-        ],
-      },
-      {
-        id: "wl_core_nse",
-        name: "Core NSE",
-        symbols: [
-          "ADANIENSOL", "BHARTIARTL", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL"
-        ],
-      },
+    const WATCHLIST = [
+      "ADANIENSOL", "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
+      "COFORGE", "BHARTIARTL", "DEEPAKNTR", "PERSISTENT", "TECHM",
+      "DEEPAKFERT", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL"
     ];
 
     const SYMBOL_ALIASES = {
@@ -553,142 +458,9 @@
     };
 
     const SUGGESTED_SYMBOLS = Array.from(new Set([
-      ...DEFAULT_WATCHLISTS.flatMap(w => w.symbols),
-      "HSCL", "SAIL", "HBLENGINE", "INFY", "WIPRO", "ICICIBANK", "SBIN", "TATAMOTORS", "LT", "SUNPHARMA"
+      ...WATCHLIST,
+      "HSCL", "INFY", "WIPRO", "ICICIBANK", "SBIN", "TATAMOTORS", "LT", "SUNPHARMA"
     ]));
-
-    let watchlistState = loadWatchlistsFromStorage();
-
-    function loadWatchlistsFromStorage() {
-      try {
-        const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (
-            parsed &&
-            Array.isArray(parsed.lists) &&
-            parsed.lists.length > 0
-          ) {
-            const cleanLists = parsed.lists.map((item, idx) => ({
-              id: item.id || `wl_${idx}_${Date.now()}`,
-              name: String(item.name || `Watchlist ${idx + 1}`).trim() || `Watchlist ${idx + 1}`,
-              symbols: Array.from(new Set(
-                (Array.isArray(item.symbols) ? item.symbols : [])
-                  .map(s => resolveTickerCode(String(s || "")))
-                  .filter(Boolean)
-              )),
-            }));
-            const activeId = cleanLists.some(l => l.id === parsed.activeId)
-              ? parsed.activeId
-              : cleanLists[0].id;
-            return { activeId, lists: cleanLists };
-          }
-        }
-      } catch (err) {
-        console.warn("Unable to read watchlists from localStorage:", err);
-      }
-      return {
-        activeId: DEFAULT_WATCHLISTS[0].id,
-        lists: DEFAULT_WATCHLISTS.map(w => ({ ...w, symbols: [...w.symbols] })),
-      };
-    }
-
-    function saveWatchlistsToStorage() {
-      try {
-        localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(watchlistState));
-      } catch (err) {
-        console.warn("Unable to save watchlists to localStorage:", err);
-      }
-    }
-
-    function getActiveWatchlist() {
-      const found = watchlistState.lists.find(l => l.id === watchlistState.activeId);
-      if (found) return found;
-      watchlistState.activeId = watchlistState.lists[0]?.id || "";
-      return watchlistState.lists[0] || null;
-    }
-
-    function selectWatchlistTab(listId) {
-      if (!watchlistState.lists.some(l => l.id === listId)) return;
-      watchlistState.activeId = listId;
-      saveWatchlistsToStorage();
-      renderWatchlist(currentTickerCode);
-    }
-
-    function createWatchlistPrompt() {
-      const nameRaw = prompt("Enter new watchlist name (e.g., Pharma & Auto, Swing Setups):");
-      if (nameRaw === null) return;
-      const cleanName = nameRaw.trim();
-      if (!cleanName) {
-        alert("Watchlist name cannot be empty.");
-        return;
-      }
-      const newList = {
-        id: `wl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: cleanName,
-        symbols: [],
-      };
-      watchlistState.lists.push(newList);
-      watchlistState.activeId = newList.id;
-      saveWatchlistsToStorage();
-      renderWatchlist(currentTickerCode);
-    }
-
-    function renameActiveWatchlistPrompt() {
-      const activeList = getActiveWatchlist();
-      if (!activeList) return;
-      const nameRaw = prompt("Rename watchlist:", activeList.name);
-      if (nameRaw === null) return;
-      const cleanName = nameRaw.trim();
-      if (!cleanName) {
-        alert("Watchlist name cannot be empty.");
-        return;
-      }
-      activeList.name = cleanName;
-      saveWatchlistsToStorage();
-      renderWatchlist(currentTickerCode);
-    }
-
-    function deleteActiveWatchlist() {
-      if (watchlistState.lists.length <= 1) {
-        alert("At least one watchlist must remain.");
-        return;
-      }
-      const activeList = getActiveWatchlist();
-      if (!activeList) return;
-      const confirmed = confirm(`Delete watchlist "${activeList.name}"?`);
-      if (!confirmed) return;
-      watchlistState.lists = watchlistState.lists.filter(l => l.id !== activeList.id);
-      watchlistState.activeId = watchlistState.lists[0].id;
-      saveWatchlistsToStorage();
-      renderWatchlist(currentTickerCode);
-    }
-
-    function addStockToActiveWatchlist() {
-      const activeList = getActiveWatchlist();
-      if (!activeList) return;
-      const input = document.getElementById("wlAddSymbolInput");
-      if (!input) return;
-      const raw = input.value.trim();
-      if (!raw) return;
-      const ticker = resolveTickerCode(raw);
-      if (!ticker) return;
-      if (!activeList.symbols.includes(ticker)) {
-        activeList.symbols.push(ticker);
-        saveWatchlistsToStorage();
-      }
-      input.value = "";
-      renderWatchlist(currentTickerCode);
-    }
-
-    function removeStockFromActiveWatchlist(event, symbolToRemove) {
-      event.stopPropagation();
-      const activeList = getActiveWatchlist();
-      if (!activeList) return;
-      activeList.symbols = activeList.symbols.filter(s => s !== symbolToRemove);
-      saveWatchlistsToStorage();
-      renderWatchlist(currentTickerCode);
-    }
 
     let activeInterval = "1d";
     let currentTickerCode = "ADANIENSOL";
@@ -700,6 +472,8 @@
     let playTimer = null;
     let isCutMode = false;
     let isTargetCursorMode = false;
+    let showVolumeProfile = true;
+    let vpRafPending = false;
     let position = null;
     let realizedPnl = 0;
     let tradeJournal = loadJournalFromStorage();
@@ -952,30 +726,10 @@
     }
 
     function renderWatchlist(activeRaw) {
-      const activeList = getActiveWatchlist();
-      const tabsEl = document.getElementById("watchlistTabs");
-      const listEl = document.getElementById("watchlistList");
-      if (!tabsEl || !listEl || !activeList) return;
-
-      tabsEl.innerHTML = watchlistState.lists.map(wl => {
-        const safeName = wl.name.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        return `<button class="wl-tab ${wl.id === activeList.id ? "active" : ""}" onclick="selectWatchlistTab('${wl.id}')" title="${safeName} (${wl.symbols.length})">${safeName}</button>`;
-      }).join("");
-
-      if (!activeList.symbols.length) {
-        listEl.innerHTML = `<div class="wl-empty">No stocks in <b>${activeList.name.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</b> yet.<br/>Type a symbol above and click <b>Add</b>.</div>`;
-        return;
-      }
-
-      listEl.innerHTML = activeList.symbols.map(sym => `
+      document.getElementById("watchlistList").innerHTML = WATCHLIST.map(sym => `
         <div class="wl-item ${sym === activeRaw ? "active" : ""}" onclick="selectWatchlist('${sym}')">
-          <div class="wl-item-main">
-            <b>${sym}</b> <span style="color:#787b86;font-size:10px;">NSE</span>
-          </div>
-          <div class="wl-item-actions">
-            <span style="color:#787b86;font-size:11px;">→</span>
-            <button class="wl-rm-btn" title="Remove ${sym} from ${activeList.name}" onclick="removeStockFromActiveWatchlist(event, '${sym}')">✕</button>
-          </div>
+          <span><b>${sym}</b> <span style="color:#787b86;font-size:10px;">NSE</span></span>
+          <span style="color:#787b86;font-size:11px;">→</span>
         </div>
       `).join("");
     }
@@ -1001,6 +755,7 @@
 
     // 1. Price Chart
     const priceContainer = document.getElementById("price-chart");
+    const vpCanvas = document.getElementById("vp-canvas");
     const targetRangeBox = document.getElementById("targetRangeBox");
     const targetTooltip = document.getElementById("targetTooltip");
     const priceChart = LightweightCharts.createChart(priceContainer, baseChartOptions);
@@ -1048,8 +803,140 @@
         allCharts.forEach((other, oIdx) => {
           if (idx !== oIdx) other.timeScale().setVisibleLogicalRange(range);
         });
+        if (idx === 0) scheduleVolumeProfileDraw();
       });
     });
+
+    // -------- Horizontal White Volume Profile (1H-first when available) --------
+    function toggleVolumeProfile() {
+      showVolumeProfile = !showVolumeProfile;
+      document.getElementById("vpToggleBtn").classList.toggle("active", showVolumeProfile);
+      scheduleVolumeProfileDraw();
+    }
+
+    function scheduleVolumeProfileDraw() {
+      if (vpRafPending) return;
+      vpRafPending = true;
+      requestAnimationFrame(() => {
+        vpRafPending = false;
+        drawVolumeProfile();
+      });
+    }
+
+    function drawVolumeProfile() {
+      if (!vpCanvas) return;
+      const w = priceContainer.clientWidth;
+      const h = priceContainer.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      if (vpCanvas.width !== Math.floor(w * dpr) || vpCanvas.height !== Math.floor(h * dpr)) {
+        vpCanvas.width = Math.floor(w * dpr);
+        vpCanvas.height = Math.floor(h * dpr);
+      }
+
+      const ctx = vpCanvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      if (!showVolumeProfile || !fullCandles.length || currentIndex <= 0) return;
+
+      const range = priceChart.timeScale().getVisibleLogicalRange();
+      if (!range) return;
+
+      const fromIdx = Math.max(0, Math.floor(range.from));
+      const toIdx = Math.min(currentIndex - 1, Math.ceil(range.to));
+      if (toIdx < fromIdx) return;
+
+      const visibleSlice = fullCandles.slice(fromIdx, toIdx + 1);
+      if (!visibleSlice.length) return;
+
+      const tStart = visibleSlice[0].time;
+      const tEnd = visibleSlice[visibleSlice.length - 1].time;
+
+      // Prefer 1H session candles for tighter price-level accuracy on 4H charts
+      let sourceCandles = visibleSlice;
+      if (activeInterval === "4h") {
+        const oneHourKey = `${currentTickerCode}_1H`;
+        const h1All = sessionCustomCandles[oneHourKey];
+        if (h1All && h1All.length) {
+          const h1Slice = h1All.filter(c => c.time >= tStart && c.time <= tEnd + 4 * 3600);
+          if (h1Slice.length) sourceCandles = h1Slice;
+        }
+      }
+
+      let minP = Infinity;
+      let maxP = -Infinity;
+      for (const c of sourceCandles) {
+        if (c.low < minP) minP = c.low;
+        if (c.high > maxP) maxP = c.high;
+      }
+      if (!Number.isFinite(minP) || !Number.isFinite(maxP) || maxP <= minP) return;
+
+      const bins = 40;
+      const step = (maxP - minP) / bins;
+      const volumes = new Array(bins).fill(0);
+
+      for (const c of sourceCandles) {
+        const vol = Number(c.volume) || 0;
+        if (vol <= 0) continue;
+        const lowBin = Math.max(0, Math.min(bins - 1, Math.floor((c.low - minP) / step)));
+        const highBin = Math.max(0, Math.min(bins - 1, Math.floor((c.high - minP) / step)));
+        const span = highBin - lowBin + 1;
+        const perBin = vol / span;
+        for (let b = lowBin; b <= highBin; b++) {
+          volumes[b] += perBin;
+        }
+      }
+
+      let maxVol = 0;
+      let pocBin = 0;
+      for (let b = 0; b < bins; b++) {
+        if (volumes[b] > maxVol) {
+          maxVol = volumes[b];
+          pocBin = b;
+        }
+      }
+      if (maxVol <= 0) return;
+
+      const maxBarWidth = Math.min(180, w * 0.18);
+
+      for (let b = 0; b < bins; b++) {
+        if (volumes[b] <= 0) continue;
+        const pLow = minP + b * step;
+        const pHigh = pLow + step;
+        const y1 = candleSeries.priceToCoordinate(pHigh);
+        const y2 = candleSeries.priceToCoordinate(pLow);
+        if (y1 === null || y2 === null || !Number.isFinite(y1) || !Number.isFinite(y2)) continue;
+
+        const barTop = Math.min(y1, y2);
+        const barHeight = Math.max(1.5, Math.abs(y2 - y1) - 1);
+        const barWidth = (volumes[b] / maxVol) * maxBarWidth;
+
+        if (b === pocBin) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+          ctx.fillRect(0, barTop, barWidth, barHeight);
+          const pocY = barTop + barHeight / 2;
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, pocY);
+          ctx.lineTo(w - 60, pocY);
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+          ctx.fillRect(0, barTop, barWidth, barHeight);
+        }
+      }
+    }
+
+    // Re-draw profile when user drags price scale vertically
+    priceContainer.addEventListener("pointerup", scheduleVolumeProfileDraw);
+    priceContainer.addEventListener("wheel", scheduleVolumeProfileDraw, { passive: true });
+    // ---------------------------------------------------------------------------
 
     function hideTargetCursorOverlay() {
       targetRangeBox.style.display = "none";
@@ -1351,6 +1238,7 @@
       volSmaSeries.setData([]);
       rsiSeries.setData([]);
       rsiSmaSeries.setData([]);
+      scheduleVolumeProfileDraw();
 
       const tracker = document.getElementById("tradeTracker");
       tracker.style.display = "none";
@@ -1478,6 +1366,7 @@
       }
       updateTradeMarker();
       updateStatusBar();
+      scheduleVolumeProfileDraw();
     }
 
     function applyCutoffInput() {
@@ -1536,6 +1425,7 @@
         }
       }
       updateStatusBar();
+      scheduleVolumeProfileDraw();
     }
 
     function stepBackward() {
@@ -1564,6 +1454,7 @@
       if (!fullCandles.length) return;
       sliceToIndex(fullCandles.length);
       priceChart.timeScale().fitContent();
+      scheduleVolumeProfileDraw();
     }
 
     function toggleCutMode(forceState) {
@@ -1943,6 +1834,7 @@
       priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
       volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
+      scheduleVolumeProfileDraw();
     }
 
     window.addEventListener("keydown", e => {
