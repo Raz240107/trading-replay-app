@@ -1380,13 +1380,23 @@
         return;
       }
       const isLong = position.side === "LONG";
-      candleSeries.setMarkers([{
-        time: position.entryTime,
-        position: isLong ? "belowBar" : "aboveBar",
-        color: isLong ? "#3fb950" : "#f85149",
-        shape: isLong ? "arrowUp" : "arrowDown",
-        text: `${position.side} ${position.qty} @ ${position.entry.toFixed(2)}`,
-      }]);
+      const entries = Array.isArray(position.entries) && position.entries.length
+        ? position.entries
+        : [{ time: position.entryTime, price: position.entry, qty: position.qty }];
+
+      const markers = entries
+        .map((e, idx) => ({
+          time: e.time,
+          position: isLong ? "belowBar" : "aboveBar",
+          color: isLong ? "#3fb950" : "#f85149",
+          shape: isLong ? "arrowUp" : "arrowDown",
+          text: idx === entries.length - 1 && entries.length > 1
+            ? `${position.side} +${e.qty} @ ${e.price.toFixed(2)} (Avg ${position.entry.toFixed(2)})`
+            : `${position.side} ${e.qty} @ ${e.price.toFixed(2)}`,
+        }))
+        .sort((a, b) => a.time - b.time);
+
+      candleSeries.setMarkers(markers);
       if (position.stopLoss !== null) {
         slPriceLine = candleSeries.createPriceLine({
           price: position.stopLoss,
@@ -1726,10 +1736,21 @@
           entryIndex: currentIndex - 1,
           symbol: currentTickerCode,
           timeframe: activeInterval.toUpperCase(),
+          entries: [{ time: c.time, price: c.close, qty }],
         };
-        toggleTargetCursorMode(false);
-        updateTradeMarker();
+      } else {
+        const totalQty = position.qty + qty;
+        position.entry = ((position.entry * position.qty) + (c.close * qty)) / totalQty;
+        position.qty = totalQty;
+        if (!Array.isArray(position.entries)) {
+          position.entries = [{ time: position.entryTime, price: position.entry, qty: totalQty - qty }];
+        }
+        position.entries.push({ time: c.time, price: c.close, qty });
+        if (stopLoss !== null) position.stopLoss = stopLoss;
+        if (target !== null) position.target = target;
       }
+      toggleTargetCursorMode(false);
+      updateTradeMarker();
       updateStatusBar();
     }
 
