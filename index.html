@@ -537,6 +537,8 @@
     const sessionCustomCandles = {};
     // Tab RAM-only replay & open-position state per ticker+timeframe
     const sessionReplayState = {};
+    // Tab RAM-only shared replay cutoff per ticker (synchronizes 15m/1H/4H/1D jumps)
+    const sessionSharedCutoff = {};
 
     function cloneReplayPosition(pos) {
       if (!pos) return null;
@@ -544,6 +546,45 @@
         ...pos,
         entries: Array.isArray(pos.entries) ? pos.entries.map(e => ({ ...e })) : [],
       };
+    }
+
+    function setSharedCutoffForTicker(ticker, cutoffTime) {
+      if (!Number.isFinite(cutoffTime) || cutoffTime <= 0) return;
+      for (const code of getCandidateTickerCodes(ticker)) {
+        sessionSharedCutoff[code] = cutoffTime;
+      }
+    }
+
+    function findSharedCutoffForTicker(ticker) {
+      for (const code of getCandidateTickerCodes(ticker)) {
+        const t = sessionSharedCutoff[code];
+        if (Number.isFinite(t) && t > 0) return t;
+      }
+      return null;
+    }
+
+    function clearSharedCutoffForTicker(ticker) {
+      for (const code of getCandidateTickerCodes(ticker)) {
+        delete sessionSharedCutoff[code];
+      }
+    }
+
+    function findIndexForCutoff(candles, cutoffTime) {
+      if (!candles.length || !Number.isFinite(cutoffTime)) return candles.length;
+      const idx = candles.findIndex(c => c.time >= cutoffTime);
+      if (idx < 0) return candles.length;
+      return candles[idx].time === cutoffTime ? idx + 1 : Math.max(1, idx + 1);
+    }
+
+    function focusChartAroundCutoff(lookbackBars = 140) {
+      if (!fullCandles.length || currentIndex <= 0) return;
+      const targetLogical = currentIndex - 1;
+      const from = Math.max(0, targetLogical - lookbackBars);
+      const to = targetLogical + 6;
+      priceChart.timeScale().setVisibleLogicalRange({ from, to });
+      scheduleVolumeProfileDraw();
+      renderRulerOverlay();
+      updateLiveTradePill();
     }
 
     function saveCurrentReplayState() {
@@ -1362,6 +1403,10 @@
         const idx = fullCandles.findIndex(c => c.time >= param.time);
         if (idx > 0) {
           sliceToIndex(idx);
+          const cutCandle = fullCandles[currentIndex - 1];
+          if (cutCandle) setSharedCutoffForTicker(currentTickerCode, cutCandle.time);
+          focusChartAroundCutoff();
+          saveCurrentReplayState();
           toggleCutMode(false);
         }
         return;
@@ -1603,6 +1648,7 @@
       fullRsiSma = calculateSMA(fullRsi14, 14);
 
       const saved = preserveSavedState ? findSavedReplayState(resolvedTicker, activeInterval) : null;
+      const sharedCutoff = preserveSavedState ? findSharedCutoffForTicker(resolvedTicker) : null;
       document.getElementById("hudSymbol").textContent = `${resolvedTicker} · ${activeInterval.toUpperCase()} · NSE`;
 
       if (saved && fullCandles.length) {
@@ -1610,19 +1656,26 @@
         realizedPnl = Number(saved.realizedPnl) || 0;
 
         let targetIdx = Number(saved.currentIndex) || fullCandles.length;
-        if (saved.cutoffTime) {
-          const matchedIdx = fullCandles.findIndex(c => c.time >= saved.cutoffTime);
-          if (matchedIdx >= 0) {
-            targetIdx = fullCandles[matchedIdx].time === saved.cutoffTime ? matchedIdx + 1 : matchedIdx;
-          }
+        const effectiveCutoff = sharedCutoff || saved.cutoffTime;
+        if (effectiveCutoff) {
+          targetIdx = findIndexForCutoff(fullCandles, effectiveCutoff);
         }
         sliceToIndex(Math.max(1, Math.min(targetIdx, fullCandles.length)));
-        if (saved.visibleRange) {
+        if (sharedCutoff) {
+          focusChartAroundCutoff();
+        } else if (saved.visibleRange) {
           priceChart.timeScale().setVisibleLogicalRange(saved.visibleRange);
         } else {
           priceChart.timeScale().fitContent();
         }
         scheduleVolumeProfileDraw();
+      } else if (sharedCutoff && fullCandles.length) {
+        position = null;
+        realizedPnl = 0;
+        const targetIdx = findIndexForCutoff(fullCandles, sharedCutoff);
+        sliceToIndex(Math.max(1, Math.min(targetIdx, fullCandles.length)));
+        focusChartAroundCutoff();
+        saveCurrentReplayState();
       } else {
         position = null;
         realizedPnl = 0;
@@ -1721,7 +1774,11 @@
       const localDate = new Date(val);
       const targetUnix = Math.floor(localDate.getTime() / 1000) + (localDate.getTimezoneOffset() * -60) + 19800;
       const idx = fullCandles.findIndex(c => c.time >= targetUnix);
-      sliceToIndex(idx > 0 ? idx : 1);
+      const resolvedIdx = idx >= 0 ? idx + 1 : fullCandles.length;
+      sliceToIndex(resolvedIdx);
+      const landedCandle = fullCandles[currentIndex - 1];
+      setSharedCutoffForTicker(currentTickerCode, landedCandle ? landedCandle.time : targetUnix);
+      focusChartAroundCutoff();
       saveCurrentReplayState();
     }
 
@@ -1802,6 +1859,7 @@
     function resetFullChart() {
       if (!fullCandles.length) return;
       clearSavedReplayStateForCurrent();
+      clearSharedCutoffForTicker(currentTickerCode);
       sliceToIndex(fullCandles.length);
       priceChart.timeScale().fitContent();
       scheduleVolumeProfileDraw();
