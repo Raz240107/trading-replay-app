@@ -335,8 +335,8 @@
     <button class="primary" onclick="loadChartData()">Load Data</button>
     <button id="vpToggleBtn" class="active" onclick="toggleVolumeProfile()" title="Toggle white horizontal Volume Profile (uses 1H source when available)">📊 VP</button>
     <button id="rulerBtn" onclick="toggleRulerMode()" title="Measure price %, bars, duration & volume between two clicks (Esc to clear)">📏 Ruler</button>
-    <button onclick="triggerCsvImport()" title="Load 1H or 4H CSV candles into current session memory">📂 Import CSV</button>
-    <button id="clearSessionCsvBtn" onclick="clearSessionCsvForCurrent()" title="Clear imported session CSV for current stock & timeframe and fall back to live data" style="display:none;">✕ CSV</button>
+    <button onclick="triggerCsvImport()" title="Load CSV candles into tab RAM (persists across TF switches & Journal until tab close/refresh)">📂 Import CSV</button>
+    <button id="clearSessionCsvBtn" onclick="clearSessionCsvForCurrent()" title="Clear imported RAM CSV for current stock & timeframe and fall back to live data" style="display:none;">✕ CSV</button>
     <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple style="display:none;" onchange="handleCsvFilesSelected(event)" />
 
     <div class="divider"></div>
@@ -533,23 +533,67 @@
     let slPriceLine = null;
     let targetPriceLine = null;
 
-    // Session-only in-memory candle store (avoids browser localStorage size limits)
+    // Tab RAM-only in-memory candle store (persists across TF switches & Journal until tab close/refresh)
     const sessionCustomCandles = {};
+
+    function getCandidateTickerCodes(ticker) {
+      const rawUpper = String(ticker || "").trim().toUpperCase();
+      const stripped = rawUpper.replace(/\.NS$/, "");
+      const resolved = resolveTickerCode(rawUpper);
+      return Array.from(new Set([resolved, stripped, rawUpper].filter(Boolean)));
+    }
 
     function getSessionDatasetKey(ticker, tf) {
       return `${resolveTickerCode(ticker)}_${String(tf || "").toUpperCase()}`;
     }
 
+    function findSessionCsvCandles(ticker, tf, { allowResample = true } = {}) {
+      const tfUpper = String(tf || "").toUpperCase();
+      const candidates = getCandidateTickerCodes(ticker);
+
+      for (const code of candidates) {
+        const key = `${code}_${tfUpper}`;
+        const candles = sessionCustomCandles[key];
+        if (candles?.length) {
+          return { candles, sourceLabel: "Session CSV (RAM)", exact: true };
+        }
+      }
+
+      if (!allowResample) return null;
+
+      if (tfUpper === "4H") {
+        for (const code of candidates) {
+          const h1 = sessionCustomCandles[`${code}_1H`];
+          if (h1?.length) {
+            return { candles: resampleByCount(h1, 4), sourceLabel: "Session CSV (1H→4H RAM)", exact: false };
+          }
+        }
+      }
+
+      if (tfUpper === "1H") {
+        for (const code of candidates) {
+          const m15 = sessionCustomCandles[`${code}_15M`];
+          if (m15?.length) {
+            return { candles: resampleByCount(m15, 4), sourceLabel: "Session CSV (15M→1H RAM)", exact: false };
+          }
+        }
+      }
+
+      return null;
+    }
+
     function updateClearCsvButtonVisibility() {
       const btn = document.getElementById("clearSessionCsvBtn");
       if (!btn) return;
-      const key = getSessionDatasetKey(currentTickerCode, activeInterval);
-      btn.style.display = sessionCustomCandles[key]?.length ? "inline-block" : "none";
+      const match = findSessionCsvCandles(currentTickerCode, activeInterval, { allowResample: false });
+      btn.style.display = match?.candles?.length ? "inline-block" : "none";
     }
 
     function clearSessionCsvForCurrent() {
-      const key = getSessionDatasetKey(currentTickerCode, activeInterval);
-      delete sessionCustomCandles[key];
+      const tfUpper = String(activeInterval || "").toUpperCase();
+      for (const code of getCandidateTickerCodes(currentTickerCode)) {
+        delete sessionCustomCandles[`${code}_${tfUpper}`];
+      }
       updateClearCsvButtonVisibility();
       loadChartData();
     }
@@ -757,7 +801,7 @@
     }
 
     function resolveTickerCode(raw) {
-      let s = raw.trim().toUpperCase().replace(/\.NS$/, "");
+      let s = String(raw || "").trim().toUpperCase().replace(/\.NS$/, "");
       if (!s) return "ADANIENSOL";
       if (SYMBOL_ALIASES[s]) return SYMBOL_ALIASES[s];
       return s;
@@ -917,8 +961,8 @@
 
       let sourceCandles = visibleSlice;
       if (activeInterval === "4h") {
-        const oneHourKey = `${currentTickerCode}_1H`;
-        const h1All = sessionCustomCandles[oneHourKey];
+        const h1Match = findSessionCsvCandles(currentTickerCode, "1h", { allowResample: false });
+        const h1All = h1Match?.candles;
         if (h1All && h1All.length) {
           const h1Slice = h1All.filter(c => c.time >= tStart && c.time <= tEnd + 4 * 3600);
           if (h1Slice.length) sourceCandles = h1Slice;
@@ -1302,10 +1346,11 @@
       }
     });
 
-    function resampleTo4H(candles1h) {
+    function resampleByCount(candles, count) {
+      const step = Math.max(1, Number(count) || 1);
       const out = [];
-      for (let i = 0; i < candles1h.length; i += 4) {
-        const chunk = candles1h.slice(i, i + 4);
+      for (let i = 0; i < candles.length; i += step) {
+        const chunk = candles.slice(i, i + step);
         if (!chunk.length) continue;
         out.push({
           time: chunk[0].time,
@@ -1317,6 +1362,10 @@
         });
       }
       return out;
+    }
+
+    function resampleTo4H(candles1h) {
+      return resampleByCount(candles1h, 4);
     }
 
     function calculateEMA(candles, period) {
@@ -1525,23 +1574,13 @@
       renderWatchlist(resolvedTicker);
       updateClearCsvButtonVisibility();
 
-      const exactCsvKey = `${resolvedTicker}_${activeInterval.toUpperCase()}`;
-      const oneHourCsvKey = `${resolvedTicker}_1H`;
-      let csvCandles = sessionCustomCandles[exactCsvKey];
-      let fromResampled1hCsv = false;
-
-      if ((!csvCandles || !csvCandles.length) && activeInterval === "4h" && sessionCustomCandles[oneHourCsvKey]?.length) {
-        csvCandles = resampleTo4H(sessionCustomCandles[oneHourCsvKey]);
-        fromResampled1hCsv = true;
-      }
-
-      if (csvCandles && csvCandles.length) {
+      const csvMatch = findSessionCsvCandles(resolvedTicker, activeInterval, { allowResample: true });
+      if (csvMatch?.candles?.length) {
         clearChartState(resolvedTicker);
-        const srcLabel = fromResampled1hCsv ? "Session CSV (1H→4H)" : "Session CSV";
         applyCandlesToChart(
-          csvCandles,
+          csvMatch.candles,
           resolvedTicker,
-          `Loaded ${csvCandles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${srcLabel}`
+          `Loaded ${csvMatch.candles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${csvMatch.sourceLabel}`
         );
         return;
       }
