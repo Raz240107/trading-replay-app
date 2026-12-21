@@ -535,6 +535,49 @@
 
     // Tab RAM-only in-memory candle store (persists across TF switches & Journal until tab close/refresh)
     const sessionCustomCandles = {};
+    // Tab RAM-only replay & open-position state per ticker+timeframe
+    const sessionReplayState = {};
+
+    function cloneReplayPosition(pos) {
+      if (!pos) return null;
+      return {
+        ...pos,
+        entries: Array.isArray(pos.entries) ? pos.entries.map(e => ({ ...e })) : [],
+      };
+    }
+
+    function saveCurrentReplayState() {
+      if (!fullCandles.length || currentIndex <= 0) return;
+      const activeCandle = fullCandles[Math.min(currentIndex - 1, fullCandles.length - 1)];
+      const range = priceChart.timeScale().getVisibleLogicalRange();
+      const snapshot = {
+        currentIndex,
+        cutoffTime: activeCandle?.time ?? null,
+        position: cloneReplayPosition(position),
+        realizedPnl,
+        visibleRange: range ? { from: range.from, to: range.to } : null,
+      };
+      for (const code of getCandidateTickerCodes(currentTickerCode)) {
+        const key = `${code}_${String(activeInterval || "").toUpperCase()}`;
+        sessionReplayState[key] = snapshot;
+      }
+    }
+
+    function findSavedReplayState(ticker, tf) {
+      const tfUpper = String(tf || "").toUpperCase();
+      for (const code of getCandidateTickerCodes(ticker)) {
+        const state = sessionReplayState[`${code}_${tfUpper}`];
+        if (state) return state;
+      }
+      return null;
+    }
+
+    function clearSavedReplayStateForCurrent() {
+      const tfUpper = String(activeInterval || "").toUpperCase();
+      for (const code of getCandidateTickerCodes(currentTickerCode)) {
+        delete sessionReplayState[`${code}_${tfUpper}`];
+      }
+    }
 
     function getCandidateTickerCodes(ticker) {
       const rawUpper = String(ticker || "").trim().toUpperCase();
@@ -594,6 +637,7 @@
       for (const code of getCandidateTickerCodes(currentTickerCode)) {
         delete sessionCustomCandles[`${code}_${tfUpper}`];
       }
+      clearSavedReplayStateForCurrent();
       updateClearCsvButtonVisibility();
       loadChartData();
     }
@@ -722,6 +766,8 @@
       const files = Array.from(event.target?.files || []);
       if (!files.length) return;
 
+      saveCurrentReplayState();
+
       const statusEl = document.getElementById("status");
       const currentInputTicker = resolveTickerCode(document.getElementById("symbolInput").value || currentTickerCode || "ADANIENSOL");
       let lastLoadedTicker = currentInputTicker;
@@ -736,6 +782,9 @@
         const { ticker, tf } = inferTickerAndTfFromFilename(file.name, currentInputTicker, activeInterval);
         const key = `${ticker}_${tf.toUpperCase()}`;
         sessionCustomCandles[key] = candles;
+        for (const code of getCandidateTickerCodes(ticker)) {
+          delete sessionReplayState[`${code}_${tf.toUpperCase()}`];
+        }
         importedCount++;
         lastLoadedTicker = ticker;
         lastLoadedTf = tf;
@@ -752,7 +801,7 @@
         btn.classList.toggle("active", btn.dataset.tf === activeInterval);
       });
 
-      await loadChartData();
+      await loadChartData({ preserveSavedState: true });
     }
 
     function loadJournalFromStorage() {
@@ -784,6 +833,7 @@
     function switchView(viewName) {
       const isJournal = viewName === "journal";
       if (isJournal) {
+        saveCurrentReplayState();
         pauseReplay();
         toggleTargetCursorMode(false);
         toggleRulerMode(false);
@@ -833,11 +883,13 @@
     }
 
     function selectWatchlist(sym) {
+      saveCurrentReplayState();
       document.getElementById("symbolInput").value = sym;
       loadChartData();
     }
 
     function setTimeframe(tf) {
+      saveCurrentReplayState();
       activeInterval = tf;
       document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === tf));
       loadChartData();
@@ -1341,6 +1393,7 @@
           if (position) position.target = rounded;
           updateTargetPreviewLine();
           updateStatusBar();
+          saveCurrentReplayState();
           toggleTargetCursorMode(false);
         }
       }
@@ -1533,7 +1586,7 @@
       document.getElementById("pnlDisplay").innerHTML = 'Pos: <b>Flat</b> | P&amp;L: <span class="pos">0.00</span>';
     }
 
-    function applyCandlesToChart(candles, resolvedTicker, statusNote) {
+    function applyCandlesToChart(candles, resolvedTicker, statusNote, { preserveSavedState = true } = {}) {
       fullCandles = candles;
       fullEma9 = calculateEMA(fullCandles, 9);
       fullEma21 = calculateEMA(fullCandles, 21);
@@ -1549,16 +1602,41 @@
       fullRsi14 = calculateRSI(fullCandles, 14);
       fullRsiSma = calculateSMA(fullRsi14, 14);
 
-      position = null;
-      realizedPnl = 0;
+      const saved = preserveSavedState ? findSavedReplayState(resolvedTicker, activeInterval) : null;
       document.getElementById("hudSymbol").textContent = `${resolvedTicker} · ${activeInterval.toUpperCase()} · NSE`;
 
-      resetFullChart();
+      if (saved && fullCandles.length) {
+        position = cloneReplayPosition(saved.position);
+        realizedPnl = Number(saved.realizedPnl) || 0;
+
+        let targetIdx = Number(saved.currentIndex) || fullCandles.length;
+        if (saved.cutoffTime) {
+          const matchedIdx = fullCandles.findIndex(c => c.time >= saved.cutoffTime);
+          if (matchedIdx >= 0) {
+            targetIdx = fullCandles[matchedIdx].time === saved.cutoffTime ? matchedIdx + 1 : matchedIdx;
+          }
+        }
+        sliceToIndex(Math.max(1, Math.min(targetIdx, fullCandles.length)));
+        if (saved.visibleRange) {
+          priceChart.timeScale().setVisibleLogicalRange(saved.visibleRange);
+        } else {
+          priceChart.timeScale().fitContent();
+        }
+        scheduleVolumeProfileDraw();
+      } else {
+        position = null;
+        realizedPnl = 0;
+        resetFullChart();
+      }
+
       updateClearCsvButtonVisibility();
       document.getElementById("status").textContent = statusNote;
     }
 
-    async function loadChartData() {
+    async function loadChartData({ preserveSavedState = true } = {}) {
+      if (preserveSavedState) {
+        saveCurrentReplayState();
+      }
       pauseReplay();
       toggleTargetCursorMode(false);
       toggleRulerMode(false);
@@ -1580,7 +1658,8 @@
         applyCandlesToChart(
           csvMatch.candles,
           resolvedTicker,
-          `Loaded ${csvMatch.candles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${csvMatch.sourceLabel}`
+          `Loaded ${csvMatch.candles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${csvMatch.sourceLabel}`,
+          { preserveSavedState }
         );
         return;
       }
@@ -1601,7 +1680,8 @@
         applyCandlesToChart(
           candles,
           resolvedTicker,
-          `Loaded ${candles.length} bars for ${data.symbol}${spanNote}`
+          `Loaded ${candles.length} bars for ${data.symbol}${spanNote}`,
+          { preserveSavedState }
         );
       } catch (err) {
         clearChartState(resolvedTicker);
@@ -1642,6 +1722,7 @@
       const targetUnix = Math.floor(localDate.getTime() / 1000) + (localDate.getTimezoneOffset() * -60) + 19800;
       const idx = fullCandles.findIndex(c => c.time >= targetUnix);
       sliceToIndex(idx > 0 ? idx : 1);
+      saveCurrentReplayState();
     }
 
     function stepForward() {
@@ -1691,6 +1772,7 @@
         }
       }
       updateStatusBar();
+      saveCurrentReplayState();
       scheduleVolumeProfileDraw();
     }
 
@@ -1698,6 +1780,7 @@
       pauseReplay();
       if (currentIndex <= 1 || !fullCandles.length) return;
       sliceToIndex(currentIndex - 1);
+      saveCurrentReplayState();
     }
 
     function togglePlay() {
@@ -1718,6 +1801,7 @@
 
     function resetFullChart() {
       if (!fullCandles.length) return;
+      clearSavedReplayStateForCurrent();
       sliceToIndex(fullCandles.length);
       priceChart.timeScale().fitContent();
       scheduleVolumeProfileDraw();
@@ -1791,6 +1875,7 @@
       toggleTargetCursorMode(false);
       updateTradeMarker();
       updateStatusBar();
+      saveCurrentReplayState();
     }
 
     function partialExitPosition(overrideExitPrice = null) {
@@ -1837,6 +1922,7 @@
       document.getElementById("exitQtyInput").value = "";
       updateTradeMarker();
       updateStatusBar();
+      saveCurrentReplayState();
       if (!document.getElementById("journalView").classList.contains("hidden")) {
         renderJournalDashboard();
       }
@@ -1877,6 +1963,7 @@
       document.getElementById("exitQtyInput").value = "";
       updateTradeMarker();
       updateStatusBar();
+      saveCurrentReplayState();
       if (!document.getElementById("journalView").classList.contains("hidden")) {
         renderJournalDashboard();
       }
