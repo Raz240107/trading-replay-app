@@ -268,7 +268,28 @@
       top: 0;
       z-index: 1;
     }
-    tr:hover td { background: rgba(30, 34, 45, 0.55); }
+    tr.cycle-parent-row td { background: #141926; font-weight: 500; }
+    tr.cycle-parent-row:hover td { background: #1c2335; }
+    tr.cycle-sub-row td { background: #0e121a; color: #b2b5be; font-size: 12px; }
+    tr.cycle-sub-row:hover td { background: #151b27; }
+    tr.cycle-sub-row.collapsed { display: none; }
+    .toggle-cycle-btn {
+      background: #1e222d;
+      border: 1px solid #2a2e39;
+      color: #8b949e;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-right: 6px;
+      line-height: 1.4;
+    }
+    .sub-pill {
+      display: inline-block;
+      color: #58a6ff;
+      font-size: 11px;
+      margin-right: 6px;
+      font-weight: 600;
+    }
     .badge-long {
       background: rgba(8, 153, 129, 0.18);
       color: #3fb950;
@@ -413,9 +434,11 @@
     <div class="journal-header">
       <div>
         <div class="journal-title">Strategy Trade Journal &amp; Performance</div>
-        <div class="journal-sub">All closed trades are saved sequentially in your browser (localStorage) across page refreshes and sessions.</div>
+        <div class="journal-sub">Each entry cycle is 1 parent row with collapsible partial-exit sub-rows. Saved in browser (localStorage).</div>
       </div>
       <div class="journal-actions">
+        <button onclick="toggleAllCycles(true)">Expand All</button>
+        <button onclick="toggleAllCycles(false)">Collapse All</button>
         <button onclick="exportJournalCsv()">⬇ Export CSV</button>
         <button class="danger" onclick="clearJournalHistory()">🗑 Clear History</button>
         <button class="primary" onclick="switchView('chart')">← Back to Chart</button>
@@ -448,7 +471,7 @@
       <div class="filter-group">
         <span>Outcome:</span>
         <select id="filterOutcomeSelect" onchange="renderJournalDashboard()">
-          <option value="ALL">All Trades</option>
+          <option value="ALL">All Cycles</option>
           <option value="WIN">Winners (&gt; 0)</option>
           <option value="LOSS">Losers (&lt; 0)</option>
         </select>
@@ -472,18 +495,18 @@
       <table>
         <thead>
           <tr>
-            <th>#</th>
+            <th>Cycle</th>
             <th>Stock</th>
             <th>TF</th>
             <th>Side</th>
             <th>Qty</th>
-            <th>Entry</th>
-            <th>Exit</th>
-            <th>P&amp;L Amt</th>
-            <th>P&amp;L %</th>
-            <th>Duration</th>
+            <th>Avg Entry</th>
+            <th>Avg / Exit</th>
+            <th>Net P&amp;L Amt</th>
+            <th>Net P&amp;L %</th>
+            <th>Cycle Span</th>
             <th>Entry Time</th>
-            <th>Exit Time</th>
+            <th>Final Exit</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -530,14 +553,12 @@
     let position = null;
     let realizedPnl = 0;
     let tradeJournal = loadJournalFromStorage();
+    let expandedCycles = new Set();
     let slPriceLine = null;
     let targetPriceLine = null;
 
-    // Tab RAM-only in-memory candle store (persists across TF switches & Journal until tab close/refresh)
     const sessionCustomCandles = {};
-    // Tab RAM-only replay & open-position state per ticker+timeframe
     const sessionReplayState = {};
-    // Tab RAM-only shared replay cutoff per ticker (synchronizes 15m/1H/4H/1D jumps)
     const sessionSharedCutoff = {};
 
     function cloneReplayPosition(pos) {
@@ -625,10 +646,6 @@
       const stripped = rawUpper.replace(/\.NS$/, "");
       const resolved = resolveTickerCode(rawUpper);
       return Array.from(new Set([resolved, stripped, rawUpper].filter(Boolean)));
-    }
-
-    function getSessionDatasetKey(ticker, tf) {
-      return `${resolveTickerCode(ticker)}_${String(tf || "").toUpperCase()}`;
     }
 
     function findSessionCsvCandles(ticker, tf, { allowResample = true } = {}) {
@@ -868,7 +885,9 @@
 
     function updateJournalBadge() {
       const badge = document.getElementById("journalCountBadge");
-      if (badge) badge.textContent = String(tradeJournal.length);
+      if (!badge) return;
+      const cycleCount = buildTradeCycles(tradeJournal).length;
+      badge.textContent = `${cycleCount}c`;
     }
 
     function switchView(viewName) {
@@ -944,7 +963,6 @@
       rightPriceScale: { borderColor: "#2a2e39" },
     };
 
-    // 1. Price Chart
     const priceContainer = document.getElementById("price-chart");
     const vpCanvas = document.getElementById("vp-canvas");
     const targetRangeBox = document.getElementById("targetRangeBox");
@@ -965,7 +983,6 @@
     const ema21Series = priceChart.addLineSeries({ color: "#2962ff", lineWidth: 1.5, priceLineVisible: false });
     const ema200Series = priceChart.addLineSeries({ color: "#7b61ff", lineWidth: 1.5, priceLineVisible: false });
 
-    // 2. Volume Subchart
     const volContainer = document.getElementById("vol-chart");
     const volChart = LightweightCharts.createChart(volContainer, {
       ...baseChartOptions,
@@ -974,7 +991,6 @@
     const volSeries = volChart.addHistogramSeries({ priceFormat: { type: "volume" } });
     const volSmaSeries = volChart.addLineSeries({ color: "#f2c94c", lineWidth: 1, priceLineVisible: false });
 
-    // 3. RSI Subchart
     const rsiContainer = document.getElementById("rsi-chart");
     const rsiChart = LightweightCharts.createChart(rsiContainer, baseChartOptions);
     const rsiSeries = rsiChart.addLineSeries({ color: "#d2a8ff", lineWidth: 1.5, priceLineVisible: false });
@@ -1005,7 +1021,6 @@
       });
     });
 
-    // -------- Horizontal White Volume Profile (1H-first when available) --------
     function toggleVolumeProfile() {
       showVolumeProfile = !showVolumeProfile;
       document.getElementById("vpToggleBtn").classList.toggle("active", showVolumeProfile);
@@ -1140,7 +1155,6 @@
       renderRulerOverlay();
       updateLiveTradePill();
     }, { passive: true });
-    // ---------------------------------------------------------------------------
 
     function formatCompactVol(v) {
       if (!Number.isFinite(v) || v <= 0) return "0";
@@ -2043,29 +2057,6 @@
       renderJournalDashboard();
     }
 
-    function getFilteredJournalTrades() {
-      const sideFilter = document.getElementById("filterSideSelect")?.value || "ALL";
-      const tfFilter = document.getElementById("filterTfSelect")?.value || "ALL";
-      const outcomeFilter = document.getElementById("filterOutcomeSelect")?.value || "ALL";
-      const symFilter = (document.getElementById("filterSymbolInput")?.value || "").trim().toUpperCase();
-      const fromDate = document.getElementById("filterFromDate")?.value || "";
-      const toDate = document.getElementById("filterToDate")?.value || "";
-
-      return tradeJournal.filter(t => {
-        if (sideFilter !== "ALL" && t.side !== sideFilter) return false;
-        if (tfFilter !== "ALL" && String(t.timeframe || "").toUpperCase() !== tfFilter) return false;
-        if (outcomeFilter === "WIN" && Number(t.pnlAmount) <= 0) return false;
-        if (outcomeFilter === "LOSS" && Number(t.pnlAmount) >= 0) return false;
-        if (symFilter && !String(t.symbol || "").toUpperCase().includes(symFilter)) return false;
-
-        const exitDay = String(t.exitTime || "").slice(0, 10);
-        if (fromDate && exitDay && exitDay < fromDate) return false;
-        if (toDate && exitDay && exitDay > toDate) return false;
-        return true;
-      });
-    }
-
-    // -------- Journal-Only Metrics (Position-Cycle Days & Capital-Weighted %) --------
     function parseTradeTimestampMs(ts) {
       if (!ts || ts === "—") return NaN;
       const iso = String(ts).trim().replace(" ", "T");
@@ -2073,109 +2064,166 @@
       return Number.isFinite(ms) ? ms : NaN;
     }
 
-    function computeJournalMetrics(trades) {
-      const totalAmt = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
-      const totalCapital = trades.reduce(
-        (sum, t) => sum + (Number(t.qty || 0) * Number(t.entryPrice || 0)),
-        0
-      );
-      const weightedReturnPct = totalCapital > 0 ? (totalAmt / totalCapital) * 100 : 0;
+    // Group partial exits into 1 parent cycle row + N sub-rows (never merges separate entries)
+    function buildTradeCycles(trades) {
+      const map = new Map();
+      const order = [];
 
-      // Group partial exits of the same entry cycle ONLY (never merge separate entry cycles)
-      const cycles = new Map();
       for (const t of trades) {
-        const cycleKey = t.cycleId
+        const key = t.cycleId
           ? String(t.cycleId)
           : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`;
-        const entryMs = parseTradeTimestampMs(t.entryTime);
+        if (!map.has(key)) {
+          const cycle = {
+            cycleId: key,
+            symbol: t.symbol || "",
+            timeframe: String(t.timeframe || "").toUpperCase(),
+            side: t.side || "LONG",
+            entryTime: t.entryTime || "—",
+            entryMs: parseTradeTimestampMs(t.entryTime),
+            exitTime: t.exitTime || "—",
+            maxExitMs: parseTradeTimestampMs(t.exitTime),
+            totalQty: 0,
+            totalCapital: 0,
+            weightedExitSum: 0,
+            pnlAmount: 0,
+            subRows: [],
+          };
+          map.set(key, cycle);
+          order.push(cycle);
+        }
+
+        const c = map.get(key);
+        const qty = Number(t.qty || 0);
+        const entry = Number(t.entryPrice || 0);
+        const exit = Number(t.exitPrice || 0);
+        const pnl = Number(t.pnlAmount || 0);
         const exitMs = parseTradeTimestampMs(t.exitTime);
 
-        if (!cycles.has(cycleKey)) {
-          cycles.set(cycleKey, {
-            symbol: t.symbol || "",
-            side: t.side || "",
-            entryTime: t.entryTime || "—",
-            entryMs,
-            maxExitMs: exitMs,
-            fallbackDays: parseDurationDays(t),
-            pnlAmount: 0,
-            capital: 0,
-            rows: 0,
-          });
+        c.totalQty += qty;
+        c.totalCapital += qty * entry;
+        c.weightedExitSum += qty * exit;
+        c.pnlAmount += pnl;
+        if (Number.isFinite(exitMs) && (!Number.isFinite(c.maxExitMs) || exitMs >= c.maxExitMs)) {
+          c.maxExitMs = exitMs;
+          c.exitTime = t.exitTime || c.exitTime;
         }
-
-        const c = cycles.get(cycleKey);
-        c.pnlAmount += Number(t.pnlAmount || 0);
-        c.capital += Number(t.qty || 0) * Number(t.entryPrice || 0);
-        c.rows += 1;
-        if (Number.isFinite(exitMs)) {
-          c.maxExitMs = Number.isFinite(c.maxExitMs) ? Math.max(c.maxExitMs, exitMs) : exitMs;
-        }
+        c.subRows.push(t);
       }
 
-      let totalCycleDays = 0;
-      for (const c of cycles.values()) {
-        if (Number.isFinite(c.entryMs) && Number.isFinite(c.maxExitMs) && c.maxExitMs >= c.entryMs) {
-          totalCycleDays += Math.max(1 / 24, (c.maxExitMs - c.entryMs) / 86400000);
-        } else {
-          totalCycleDays += c.fallbackDays;
-        }
-      }
+      return order.map((c, idx) => {
+        const avgEntry = c.totalQty > 0 ? c.totalCapital / c.totalQty : 0;
+        const avgExit = c.totalQty > 0 ? c.weightedExitSum / c.totalQty : 0;
+        const netPnlPct = c.totalCapital > 0 ? (c.pnlAmount / c.totalCapital) * 100 : 0;
+        const fallbackDays = c.subRows.reduce((maxD, r) => Math.max(maxD, parseDurationDays(r)), 1 / 24);
+        const spanDays = (Number.isFinite(c.entryMs) && Number.isFinite(c.maxExitMs) && c.maxExitMs >= c.entryMs)
+          ? Math.max(1 / 24, (c.maxExitMs - c.entryMs) / 86400000)
+          : fallbackDays;
 
-      const dailyPaceAmt = totalCycleDays > 0 ? totalAmt / totalCycleDays : 0;
-      const estMonthlyAmt = dailyPaceAmt * 30;
-      const estMonthlyPct = totalCycleDays > 0 ? (weightedReturnPct / totalCycleDays) * 30 : 0;
+        return {
+          ...c,
+          cycleNumber: idx + 1,
+          avgEntry,
+          avgExit,
+          netPnlPct,
+          spanDays,
+          spanLabel: formatDuration(spanDays * 86400),
+        };
+      });
+    }
+
+    function getFilteredJournalCycles() {
+      const sideFilter = document.getElementById("filterSideSelect")?.value || "ALL";
+      const tfFilter = document.getElementById("filterTfSelect")?.value || "ALL";
+      const outcomeFilter = document.getElementById("filterOutcomeSelect")?.value || "ALL";
+      const symFilter = (document.getElementById("filterSymbolInput")?.value || "").trim().toUpperCase();
+      const fromDate = document.getElementById("filterFromDate")?.value || "";
+      const toDate = document.getElementById("filterToDate")?.value || "";
+
+      return buildTradeCycles(tradeJournal).filter(c => {
+        if (sideFilter !== "ALL" && c.side !== sideFilter) return false;
+        if (tfFilter !== "ALL" && c.timeframe !== tfFilter) return false;
+        if (outcomeFilter === "WIN" && c.pnlAmount <= 0) return false;
+        if (outcomeFilter === "LOSS" && c.pnlAmount >= 0) return false;
+        if (symFilter && !c.symbol.toUpperCase().includes(symFilter)) return false;
+
+        const exitDay = String(c.exitTime || "").slice(0, 10);
+        if (fromDate && exitDay && exitDay < fromDate) return false;
+        if (toDate && exitDay && exitDay > toDate) return false;
+        return true;
+      });
+    }
+
+    function toggleCycleExpand(cycleId) {
+      if (expandedCycles.has(cycleId)) expandedCycles.delete(cycleId);
+      else expandedCycles.add(cycleId);
+      renderJournalDashboard();
+    }
+
+    function toggleAllCycles(expand) {
+      const cycles = getFilteredJournalCycles();
+      expandedCycles = expand ? new Set(cycles.map(c => c.cycleId)) : new Set();
+      renderJournalDashboard();
+    }
+
+    function computeCycleMetrics(cycles) {
+      const totalAmt = cycles.reduce((sum, c) => sum + c.pnlAmount, 0);
+      const totalCapital = cycles.reduce((sum, c) => sum + c.totalCapital, 0);
+      const sumCyclePct = cycles.reduce((sum, c) => sum + c.netPnlPct, 0);
+      const totalCycleDays = cycles.reduce((sum, c) => sum + c.spanDays, 0);
+
+      const weightedReturnPct = totalCapital > 0 ? (totalAmt / totalCapital) * 100 : 0;
+      const estMonthlyPct = totalCycleDays > 0 ? (sumCyclePct / totalCycleDays) * 30 : 0;
+      const estMonthlyAmt = totalCycleDays > 0 ? (totalAmt / totalCycleDays) * 30 : 0;
 
       return {
         totalAmt,
         totalCapital,
+        sumCyclePct,
         weightedReturnPct,
-        cyclesCount: cycles.size,
         totalCycleDays,
-        estMonthlyAmt,
         estMonthlyPct,
+        estMonthlyAmt,
       };
     }
 
-    function renderOverallTradeSummary(trades) {
+    function renderOverallTradeSummary(cycles) {
       const summaryEl = document.getElementById("overallTradeSummary");
-      if (!trades.length) {
+      const rowCount = cycles.reduce((sum, c) => sum + c.subRows.length, 0);
+      if (!cycles.length) {
         summaryEl.innerHTML = `
           <div class="summary-title">Overall Trade Summary</div>
-          <div class="summary-line">No closed trades to summarize yet. Total return %, holding days, and estimated monthly profit will appear here once trades are closed.</div>
+          <div class="summary-line">No closed cycles to summarize yet. Net cycle %, holding days, and estimated monthly profit will appear here once trades are closed.</div>
         `;
         return;
       }
 
-      const metrics = computeJournalMetrics(trades);
-      const totalAmt = metrics.totalAmt;
-      const totalPct = metrics.weightedReturnPct;
-      const totalDays = metrics.totalCycleDays;
-      const avgDailyPct = totalDays > 0 ? totalPct / totalDays : 0;
-      const avgMonthlyPct = metrics.estMonthlyPct;
-      const avgMonthlyAmt = metrics.estMonthlyAmt;
+      const m = computeCycleMetrics(cycles);
+      const dailyCyclePace = m.totalCycleDays > 0 ? m.sumCyclePct / m.totalCycleDays : 0;
 
-      const pctClass = totalPct >= 0 ? "pos" : "neg";
-      const mClass = avgMonthlyPct >= 0 ? "pos" : "neg";
-      const pSign = totalPct >= 0 ? "+" : "";
-      const mSign = avgMonthlyPct >= 0 ? "+" : "";
-      const amtSign = totalAmt >= 0 ? "+" : "";
-      const mAmtSign = avgMonthlyAmt >= 0 ? "+" : "";
+      const netClass = m.totalAmt >= 0 ? "pos" : "neg";
+      const mClass = m.estMonthlyPct >= 0 ? "pos" : "neg";
+      const nSign = m.totalAmt >= 0 ? "+" : "";
+      const cSign = m.sumCyclePct >= 0 ? "+" : "";
+      const dSign = dailyCyclePace >= 0 ? "+" : "";
+      const mSign = m.estMonthlyPct >= 0 ? "+" : "";
+      const mAmtSign = m.estMonthlyAmt >= 0 ? "+" : "";
 
-      const breakdown = trades
-        .map((t, i) => {
-          const s = Number(t.pnlPct) >= 0 ? "+" : "";
-          return `Trade ${i + 1} (${t.symbol}): ${s}${Number(t.pnlPct).toFixed(2)}% in ${t.duration || "—"}`;
+      const breakdown = cycles
+        .map(c => {
+          const s = c.netPnlPct >= 0 ? "+" : "";
+          return `Cycle ${c.cycleNumber} (${c.symbol}, ${c.subRows.length} exit${c.subRows.length === 1 ? "" : "s"}): ${s}${c.netPnlPct.toFixed(2)}% in ${c.spanLabel}`;
         })
         .join(" · ");
 
       summaryEl.innerHTML = `
-        <div class="summary-title">Overall Trade Summary (${trades.length} Row${trades.length === 1 ? "" : "s"} · ${metrics.cyclesCount} Entry Cycle${metrics.cyclesCount === 1 ? "" : "s"})</div>
+        <div class="summary-title">Overall Trade Summary (${cycles.length} Entry Cycle${cycles.length === 1 ? "" : "s"} · ${rowCount} Partial Exit Row${rowCount === 1 ? "" : "s"})</div>
         <div class="summary-line">
-          Weighted Return: <b class="${pctClass}">${pSign}${totalPct.toFixed(2)}%</b> (<b class="${pctClass}">${amtSign}${totalAmt.toFixed(2)}</b>)
-          across <b>${totalDays.toFixed(1)} cycle days</b>
-          · Daily Pace: <b class="${mClass}">${mSign}${avgDailyPct.toFixed(2)}%/day</b>
-          · Est. Monthly Profit (30d): <b class="${mClass}">${mSign}${avgMonthlyPct.toFixed(2)}%</b> (<b class="${mClass}">${mAmtSign}${avgMonthlyAmt.toFixed(2)}/mo</b>)
+          Sum of Cycle %: <b class="${netClass}">${cSign}${m.sumCyclePct.toFixed(2)}%</b>
+          · Net P&amp;L: <b class="${netClass}">${nSign}${m.totalAmt.toFixed(2)}</b> (Capital-Weighted: <b>${(m.weightedReturnPct >= 0 ? "+" : "")}${m.weightedReturnPct.toFixed(2)}%</b>)
+          · Total Cycle Days: <b>${m.totalCycleDays.toFixed(1)}d</b>
+          · Pace: <b class="${mClass}">${dSign}${dailyCyclePace.toFixed(2)}%/day</b>
+          · Est. Monthly (30d): <b class="${mClass}">${mSign}${m.estMonthlyPct.toFixed(2)}%</b> (<b class="${mClass}">${mAmtSign}${m.estMonthlyAmt.toFixed(2)}/mo</b>)
         </div>
         <div class="summary-line" style="color:#8b949e; font-size:12px;">${breakdown}</div>
       `;
@@ -2187,125 +2235,168 @@
       renderJournalDashboard();
     }
 
+    function deleteCycleTrades(cycleId) {
+      tradeJournal = tradeJournal.filter(t => {
+        const key = t.cycleId ? String(t.cycleId) : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`;
+        return key !== cycleId;
+      });
+      expandedCycles.delete(cycleId);
+      saveJournalToStorage();
+      renderJournalDashboard();
+    }
+
     function renderJournalDashboard() {
       updateJournalBadge();
-      const trades = getFilteredJournalTrades();
-      const totalTrades = trades.length;
-      const wins = trades.filter(t => Number(t.pnlAmount) > 0);
-      const losses = trades.filter(t => Number(t.pnlAmount) < 0);
-      const winRate = totalTrades > 0 ? ((wins.length / totalTrades) * 100).toFixed(1) : "0.0";
+      const cycles = getFilteredJournalCycles();
+      const totalCycles = cycles.length;
+      const totalExitRows = cycles.reduce((sum, c) => sum + c.subRows.length, 0);
+      const wins = cycles.filter(c => c.pnlAmount > 0);
+      const losses = cycles.filter(c => c.pnlAmount < 0);
+      const winRate = totalCycles > 0 ? ((wins.length / totalCycles) * 100).toFixed(1) : "0.0";
 
-      const metrics = computeJournalMetrics(trades);
-      const netPnl = metrics.totalAmt;
-      const totalDays = metrics.totalCycleDays;
-      const estMonthlyPct = totalDays > 0 ? metrics.estMonthlyPct.toFixed(2) : "0.00";
-      const weightedAvgPct = metrics.weightedReturnPct.toFixed(2);
-      const bestTrade = totalTrades > 0 ? Math.max(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
-      const worstTrade = totalTrades > 0 ? Math.min(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
+      const m = computeCycleMetrics(cycles);
+      const bestCycle = totalCycles > 0 ? Math.max(...cycles.map(c => c.pnlAmount)) : 0;
+      const worstCycle = totalCycles > 0 ? Math.min(...cycles.map(c => c.pnlAmount)) : 0;
 
-      const grossProfit = wins.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
-      const grossLossAbs = Math.abs(losses.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0));
+      const grossProfit = wins.reduce((sum, c) => sum + c.pnlAmount, 0);
+      const grossLossAbs = Math.abs(losses.reduce((sum, c) => sum + c.pnlAmount, 0));
       const profitFactor = grossLossAbs > 0 ? (grossProfit / grossLossAbs).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
 
-      const netClass = netPnl >= 0 ? "pos" : "neg";
-      const netSign = netPnl >= 0 ? "+" : "";
-      const avgSign = Number(weightedAvgPct) >= 0 ? "+" : "";
-      const mSign = Number(estMonthlyPct) >= 0 ? "+" : "";
+      const netClass = m.totalAmt >= 0 ? "pos" : "neg";
+      const netSign = m.totalAmt >= 0 ? "+" : "";
+      const mSign = m.estMonthlyPct >= 0 ? "+" : "";
+      const wSign = m.weightedReturnPct >= 0 ? "+" : "";
 
       document.getElementById("journalStatsGrid").innerHTML = `
         <div class="stat-card">
-          <div class="stat-label">Filtered Trades</div>
-          <div class="stat-value">${totalTrades} <span style="font-size:12px; color:#8b949e; font-weight:400;">/ ${tradeJournal.length} total</span></div>
-          <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalTrades - wins.length - losses.length}BE · ${metrics.cyclesCount} cycles</div>
+          <div class="stat-label">Entry Cycles</div>
+          <div class="stat-value">${totalCycles} <span style="font-size:12px; color:#8b949e; font-weight:400;">/ ${totalExitRows} exit rows</span></div>
+          <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalCycles - wins.length - losses.length}BE</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Win Rate</div>
+          <div class="stat-label">Cycle Win Rate</div>
           <div class="stat-value ${Number(winRate) >= 50 ? "pos" : ""}">${winRate}%</div>
           <div class="stat-meta">Profit Factor: ${profitFactor}</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Net Realized P&amp;L</div>
-          <div class="stat-value ${netClass}">${netSign}${netPnl.toFixed(2)}</div>
-          <div class="stat-meta">Weighted Return: <span class="${Number(weightedAvgPct) >= 0 ? "pos" : "neg"}">${avgSign}${weightedAvgPct}%</span> · Est. Monthly: <span class="${Number(estMonthlyPct) >= 0 ? "pos" : "neg"}">${mSign}${estMonthlyPct}%</span></div>
+          <div class="stat-value ${netClass}">${netSign}${m.totalAmt.toFixed(2)}</div>
+          <div class="stat-meta">Weighted: <span class="${netClass}">${wSign}${m.weightedReturnPct.toFixed(2)}%</span> · Est. Monthly: <span class="${m.estMonthlyPct >= 0 ? "pos" : "neg"}">${mSign}${m.estMonthlyPct.toFixed(2)}%</span></div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Best / Worst Trade</div>
+          <div class="stat-label">Best / Worst Cycle</div>
           <div class="stat-value" style="font-size:15px;">
-            <span class="pos">+${bestTrade.toFixed(2)}</span> / <span class="neg">${worstTrade.toFixed(2)}</span>
+            <span class="pos">+${bestCycle.toFixed(2)}</span> / <span class="neg">${worstCycle.toFixed(2)}</span>
           </div>
-          <div class="stat-meta">Saved in localStorage</div>
+          <div class="stat-meta">Click Cycle to expand partials</div>
         </div>
       `;
 
-      renderOverallTradeSummary(trades);
+      renderOverallTradeSummary(cycles);
 
       const tbody = document.getElementById("journalTableBody");
-      if (!trades.length) {
+      if (!cycles.length) {
         tbody.innerHTML = `
           <tr>
             <td colspan="13" class="empty-state">
               ${tradeJournal.length
-                ? "No trades match the selected filters. Click <b>Reset Filters</b> to view all saved trades."
-                : "No closed trades recorded yet. Open a <b>BUY</b> or <b>SELL</b> trade on the Replay Chart and click <b>Flatten</b> (or reverse direction) to log it here."}
+                ? "No cycles match the selected filters. Click <b>Reset Filters</b> to view all saved trades."
+                : "No closed trades recorded yet. Open a <b>BUY</b> or <b>SELL</b> trade on the Replay Chart and click <b>Flatten</b> (or Exit Qty) to log it here."}
             </td>
           </tr>
         `;
         return;
       }
 
-      tbody.innerHTML = trades.map((t, idx) => {
-        const isPos = Number(t.pnlAmount) >= 0;
+      const htmlRows = [];
+      for (const c of cycles) {
+        const isExpanded = expandedCycles.has(c.cycleId);
+        const isPos = c.pnlAmount >= 0;
         const cls = isPos ? "pos" : "neg";
         const sign = isPos ? "+" : "";
-        const badgeClass = t.side === "LONG" ? "badge-long" : "badge-short";
-        return `
-          <tr>
-            <td>${idx + 1}</td>
-            <td><b>${t.symbol}</b></td>
-            <td>${t.timeframe}</td>
-            <td><span class="${badgeClass}">${t.side}</span></td>
-            <td>${t.qty}</td>
-            <td>${Number(t.entryPrice).toFixed(2)}</td>
-            <td>${Number(t.exitPrice).toFixed(2)}</td>
-            <td class="${cls}">${sign}${Number(t.pnlAmount).toFixed(2)}</td>
-            <td class="${cls}">${sign}${Number(t.pnlPct).toFixed(2)}%</td>
-            <td>${t.duration || "—"}</td>
-            <td>${t.entryTime || "—"}</td>
-            <td>${t.exitTime || "—"}</td>
-            <td><button class="del-row-btn" title="Delete trade" onclick="deleteSingleTrade('${t.id}')">✕</button></td>
+        const badgeClass = c.side === "LONG" ? "badge-long" : "badge-short";
+        const hasSubs = c.subRows.length > 1;
+        const toggleBtn = hasSubs
+          ? `<button class="toggle-cycle-btn" onclick="toggleCycleExpand('${c.cycleId}')" title="Show/hide partial exits">${isExpanded ? "▾" : "▸"}</button>`
+          : `<button class="toggle-cycle-btn" onclick="toggleCycleExpand('${c.cycleId}')" title="Show/hide exit row">${isExpanded ? "▾" : "▸"}</button>`;
+
+        htmlRows.push(`
+          <tr class="cycle-parent-row">
+            <td>${toggleBtn}<b>C${c.cycleNumber}</b> <span style="color:#8b949e;font-size:11px;">(${c.subRows.length})</span></td>
+            <td><b>${c.symbol}</b></td>
+            <td>${c.timeframe}</td>
+            <td><span class="${badgeClass}">${c.side}</span></td>
+            <td><b>${c.totalQty}</b></td>
+            <td>${c.avgEntry.toFixed(2)}</td>
+            <td>${c.avgExit.toFixed(2)}</td>
+            <td class="${cls}">${sign}${c.pnlAmount.toFixed(2)}</td>
+            <td class="${cls}">${sign}${c.netPnlPct.toFixed(2)}%</td>
+            <td><b>${c.spanLabel}</b></td>
+            <td>${c.entryTime}</td>
+            <td>${c.exitTime}</td>
+            <td><button class="del-row-btn" title="Delete entire cycle" onclick="deleteCycleTrades('${c.cycleId}')">✕</button></td>
           </tr>
-        `;
-      }).join("");
+        `);
+
+        c.subRows.forEach((r, rIdx) => {
+          const rPos = Number(r.pnlAmount) >= 0;
+          const rCls = rPos ? "pos" : "neg";
+          const rSign = rPos ? "+" : "";
+          htmlRows.push(`
+            <tr class="cycle-sub-row ${isExpanded ? "" : "collapsed"}">
+              <td style="padding-left:26px;"><span class="sub-pill">↳ Exit ${rIdx + 1}</span></td>
+              <td>${r.symbol}</td>
+              <td>${r.timeframe}</td>
+              <td>${r.side}</td>
+              <td>${r.qty}</td>
+              <td>${Number(r.entryPrice).toFixed(2)}</td>
+              <td>${Number(r.exitPrice).toFixed(2)}</td>
+              <td class="${rCls}">${rSign}${Number(r.pnlAmount).toFixed(2)}</td>
+              <td class="${rCls}">${rSign}${Number(r.pnlPct).toFixed(2)}%</td>
+              <td>${r.duration || "—"}</td>
+              <td>${r.entryTime || "—"}</td>
+              <td>${r.exitTime || "—"}</td>
+              <td><button class="del-row-btn" title="Delete partial exit row" onclick="deleteSingleTrade('${r.id}')">✕</button></td>
+            </tr>
+          `);
+        });
+      }
+
+      tbody.innerHTML = htmlRows.join("");
     }
 
     function exportJournalCsv() {
-      const tradesToExport = getFilteredJournalTrades();
-      if (!tradesToExport.length) {
+      const cycles = getFilteredJournalCycles();
+      const rowsFlat = cycles.flatMap(c => c.subRows.map((r, i) => ({ cycle: c, row: r, exitIdx: i + 1 })));
+      if (!rowsFlat.length) {
         alert("No trades to export for the current filter.");
         return;
       }
       const headers = [
-        "TradeNo", "Stock", "Timeframe", "Side", "Qty",
-        "EntryPrice", "ExitPrice", "PnlAmount", "PnlPct",
-        "Duration", "EntryTimeIST", "ExitTimeIST"
+        "CycleNo", "ExitNo", "Stock", "Timeframe", "Side", "ExitQty",
+        "EntryPrice", "ExitPrice", "ExitPnlAmount", "ExitPnlPct",
+        "CycleNetPnl", "CycleNetPct", "CycleSpan", "EntryTimeIST", "ExitTimeIST"
       ];
       const escapeCsv = val => {
         const str = String(val ?? "");
         return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
       };
-      const rows = tradesToExport.map((t, i) => [
-        i + 1,
-        t.symbol,
-        t.timeframe,
-        t.side,
-        t.qty,
-        Number(t.entryPrice).toFixed(2),
-        Number(t.exitPrice).toFixed(2),
-        Number(t.pnlAmount).toFixed(2),
-        Number(t.pnlPct).toFixed(2),
-        t.duration,
-        t.entryTime,
-        t.exitTime
+      const rows = rowsFlat.map(({ cycle, row, exitIdx }) => [
+        cycle.cycleNumber,
+        exitIdx,
+        row.symbol,
+        row.timeframe,
+        row.side,
+        row.qty,
+        Number(row.entryPrice).toFixed(2),
+        Number(row.exitPrice).toFixed(2),
+        Number(row.pnlAmount).toFixed(2),
+        Number(row.pnlPct).toFixed(2),
+        cycle.pnlAmount.toFixed(2),
+        cycle.netPnlPct.toFixed(2),
+        cycle.spanLabel,
+        row.entryTime,
+        row.exitTime
       ].map(escapeCsv).join(","));
 
       const csvContent = [headers.join(","), ...rows].join("\n");
@@ -2326,6 +2417,7 @@
       const confirmed = confirm("Clear all saved trades from your browser journal? This cannot be undone.");
       if (!confirmed) return;
       tradeJournal = [];
+      expandedCycles.clear();
       saveJournalToStorage();
       renderJournalDashboard();
     }
