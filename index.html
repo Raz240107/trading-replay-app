@@ -1908,6 +1908,7 @@
       if (position && position.side !== side) closePaperPosition();
       if (!position) {
         position = {
+          cycleId: `cyc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           side,
           qty,
           entry: c.close,
@@ -1923,6 +1924,9 @@
         const totalQty = position.qty + qty;
         position.entry = ((position.entry * position.qty) + (c.close * qty)) / totalQty;
         position.qty = totalQty;
+        if (!position.cycleId) {
+          position.cycleId = `cyc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        }
         if (!Array.isArray(position.entries)) {
           position.entries = [{ time: position.entryTime, price: position.entry, qty: totalQty - qty }];
         }
@@ -1961,6 +1965,7 @@
 
       tradeJournal.push({
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        cycleId: position.cycleId || null,
         symbol: position.symbol || currentTickerCode,
         timeframe: position.timeframe || activeInterval.toUpperCase(),
         side: position.side,
@@ -2001,6 +2006,7 @@
 
       tradeJournal.push({
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        cycleId: position.cycleId || null,
         symbol: position.symbol || currentTickerCode,
         timeframe: position.timeframe || activeInterval.toUpperCase(),
         side: position.side,
@@ -2059,6 +2065,78 @@
       });
     }
 
+    // -------- Journal-Only Metrics (Position-Cycle Days & Capital-Weighted %) --------
+    function parseTradeTimestampMs(ts) {
+      if (!ts || ts === "—") return NaN;
+      const iso = String(ts).trim().replace(" ", "T");
+      const ms = Date.parse(iso.endsWith("Z") ? iso : `${iso}Z`);
+      return Number.isFinite(ms) ? ms : NaN;
+    }
+
+    function computeJournalMetrics(trades) {
+      const totalAmt = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
+      const totalCapital = trades.reduce(
+        (sum, t) => sum + (Number(t.qty || 0) * Number(t.entryPrice || 0)),
+        0
+      );
+      const weightedReturnPct = totalCapital > 0 ? (totalAmt / totalCapital) * 100 : 0;
+
+      // Group partial exits of the same entry cycle ONLY (never merge separate entry cycles)
+      const cycles = new Map();
+      for (const t of trades) {
+        const cycleKey = t.cycleId
+          ? String(t.cycleId)
+          : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`;
+        const entryMs = parseTradeTimestampMs(t.entryTime);
+        const exitMs = parseTradeTimestampMs(t.exitTime);
+
+        if (!cycles.has(cycleKey)) {
+          cycles.set(cycleKey, {
+            symbol: t.symbol || "",
+            side: t.side || "",
+            entryTime: t.entryTime || "—",
+            entryMs,
+            maxExitMs: exitMs,
+            fallbackDays: parseDurationDays(t),
+            pnlAmount: 0,
+            capital: 0,
+            rows: 0,
+          });
+        }
+
+        const c = cycles.get(cycleKey);
+        c.pnlAmount += Number(t.pnlAmount || 0);
+        c.capital += Number(t.qty || 0) * Number(t.entryPrice || 0);
+        c.rows += 1;
+        if (Number.isFinite(exitMs)) {
+          c.maxExitMs = Number.isFinite(c.maxExitMs) ? Math.max(c.maxExitMs, exitMs) : exitMs;
+        }
+      }
+
+      let totalCycleDays = 0;
+      for (const c of cycles.values()) {
+        if (Number.isFinite(c.entryMs) && Number.isFinite(c.maxExitMs) && c.maxExitMs >= c.entryMs) {
+          totalCycleDays += Math.max(1 / 24, (c.maxExitMs - c.entryMs) / 86400000);
+        } else {
+          totalCycleDays += c.fallbackDays;
+        }
+      }
+
+      const dailyPaceAmt = totalCycleDays > 0 ? totalAmt / totalCycleDays : 0;
+      const estMonthlyAmt = dailyPaceAmt * 30;
+      const estMonthlyPct = totalCycleDays > 0 ? (weightedReturnPct / totalCycleDays) * 30 : 0;
+
+      return {
+        totalAmt,
+        totalCapital,
+        weightedReturnPct,
+        cyclesCount: cycles.size,
+        totalCycleDays,
+        estMonthlyAmt,
+        estMonthlyPct,
+      };
+    }
+
     function renderOverallTradeSummary(trades) {
       const summaryEl = document.getElementById("overallTradeSummary");
       if (!trades.length) {
@@ -2069,12 +2147,13 @@
         return;
       }
 
-      const totalPct = trades.reduce((sum, t) => sum + Number(t.pnlPct || 0), 0);
-      const totalAmt = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
-      const totalDays = trades.reduce((sum, t) => sum + parseDurationDays(t), 0);
+      const metrics = computeJournalMetrics(trades);
+      const totalAmt = metrics.totalAmt;
+      const totalPct = metrics.weightedReturnPct;
+      const totalDays = metrics.totalCycleDays;
       const avgDailyPct = totalDays > 0 ? totalPct / totalDays : 0;
-      const avgMonthlyPct = avgDailyPct * 30;
-      const avgMonthlyAmt = totalDays > 0 ? (totalAmt / totalDays) * 30 : 0;
+      const avgMonthlyPct = metrics.estMonthlyPct;
+      const avgMonthlyAmt = metrics.estMonthlyAmt;
 
       const pctClass = totalPct >= 0 ? "pos" : "neg";
       const mClass = avgMonthlyPct >= 0 ? "pos" : "neg";
@@ -2091,10 +2170,10 @@
         .join(" · ");
 
       summaryEl.innerHTML = `
-        <div class="summary-title">Overall Trade Summary (${trades.length} Trade${trades.length === 1 ? "" : "s"})</div>
+        <div class="summary-title">Overall Trade Summary (${trades.length} Row${trades.length === 1 ? "" : "s"} · ${metrics.cyclesCount} Entry Cycle${metrics.cyclesCount === 1 ? "" : "s"})</div>
         <div class="summary-line">
-          Total Return: <b class="${pctClass}">${pSign}${totalPct.toFixed(2)}%</b> (<b class="${pctClass}">${amtSign}${totalAmt.toFixed(2)}</b>)
-          across <b>${totalDays.toFixed(1)} days</b>
+          Weighted Return: <b class="${pctClass}">${pSign}${totalPct.toFixed(2)}%</b> (<b class="${pctClass}">${amtSign}${totalAmt.toFixed(2)}</b>)
+          across <b>${totalDays.toFixed(1)} cycle days</b>
           · Daily Pace: <b class="${mClass}">${mSign}${avgDailyPct.toFixed(2)}%/day</b>
           · Est. Monthly Profit (30d): <b class="${mClass}">${mSign}${avgMonthlyPct.toFixed(2)}%</b> (<b class="${mClass}">${mAmtSign}${avgMonthlyAmt.toFixed(2)}/mo</b>)
         </div>
@@ -2115,11 +2194,12 @@
       const wins = trades.filter(t => Number(t.pnlAmount) > 0);
       const losses = trades.filter(t => Number(t.pnlAmount) < 0);
       const winRate = totalTrades > 0 ? ((wins.length / totalTrades) * 100).toFixed(1) : "0.0";
-      const netPnl = trades.reduce((sum, t) => sum + Number(t.pnlAmount || 0), 0);
-      const totalPct = trades.reduce((sum, t) => sum + Number(t.pnlPct || 0), 0);
-      const totalDays = trades.reduce((sum, t) => sum + parseDurationDays(t), 0);
-      const estMonthlyPct = totalDays > 0 ? ((totalPct / totalDays) * 30).toFixed(2) : "0.00";
-      const avgPct = totalTrades > 0 ? (totalPct / totalTrades).toFixed(2) : "0.00";
+
+      const metrics = computeJournalMetrics(trades);
+      const netPnl = metrics.totalAmt;
+      const totalDays = metrics.totalCycleDays;
+      const estMonthlyPct = totalDays > 0 ? metrics.estMonthlyPct.toFixed(2) : "0.00";
+      const weightedAvgPct = metrics.weightedReturnPct.toFixed(2);
       const bestTrade = totalTrades > 0 ? Math.max(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
       const worstTrade = totalTrades > 0 ? Math.min(...trades.map(t => Number(t.pnlAmount || 0))) : 0;
 
@@ -2129,14 +2209,14 @@
 
       const netClass = netPnl >= 0 ? "pos" : "neg";
       const netSign = netPnl >= 0 ? "+" : "";
-      const avgSign = Number(avgPct) >= 0 ? "+" : "";
+      const avgSign = Number(weightedAvgPct) >= 0 ? "+" : "";
       const mSign = Number(estMonthlyPct) >= 0 ? "+" : "";
 
       document.getElementById("journalStatsGrid").innerHTML = `
         <div class="stat-card">
           <div class="stat-label">Filtered Trades</div>
           <div class="stat-value">${totalTrades} <span style="font-size:12px; color:#8b949e; font-weight:400;">/ ${tradeJournal.length} total</span></div>
-          <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalTrades - wins.length - losses.length}BE</div>
+          <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalTrades - wins.length - losses.length}BE · ${metrics.cyclesCount} cycles</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Win Rate</div>
@@ -2146,7 +2226,7 @@
         <div class="stat-card">
           <div class="stat-label">Net Realized P&amp;L</div>
           <div class="stat-value ${netClass}">${netSign}${netPnl.toFixed(2)}</div>
-          <div class="stat-meta">Avg Trade: <span class="${Number(avgPct) >= 0 ? "pos" : "neg"}">${avgSign}${avgPct}%</span> · Est. Monthly: <span class="${Number(estMonthlyPct) >= 0 ? "pos" : "neg"}">${mSign}${estMonthlyPct}%</span></div>
+          <div class="stat-meta">Weighted Return: <span class="${Number(weightedAvgPct) >= 0 ? "pos" : "neg"}">${avgSign}${weightedAvgPct}%</span> · Est. Monthly: <span class="${Number(estMonthlyPct) >= 0 ? "pos" : "neg"}">${mSign}${estMonthlyPct}%</span></div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Best / Worst Trade</div>
