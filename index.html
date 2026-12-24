@@ -43,283 +43,121 @@
     button.danger { background: rgba(248, 81, 73, 0.14); border-color: rgba(248, 81, 73, 0.45); color: #ff7b72; }
     button.danger:hover { background: rgba(248, 81, 73, 0.25); }
 
+    .split-controls { display: none; align-items: center; gap: 4px; font-size: 12px; color: #8b949e; }
+    .split-controls.active { display: flex; }
+
     .divider { width: 1px; height: 20px; background: #2a2e39; }
     .pnl-box { font-size: 12px; background: #1e222d; padding: 4px 10px; border-radius: 6px; border: 1px solid #2a2e39; }
     .pos { color: #3fb950; font-weight: 600; }
     .neg { color: #f85149; font-weight: 600; }
     #status { font-size: 12px; color: #8b949e; margin-left: auto; }
 
-    .workspace { display: flex; height: calc(100vh - 84px); min-height: 520px; overflow: hidden; }
+    .workspace { display: flex; flex-direction: row; height: calc(100vh - 84px); min-height: 520px; overflow: hidden; }
     .workspace.hidden { display: none; }
     .chart-column { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .chart-column.focused-pane { outline: 1px solid rgba(88, 166, 255, 0.35); outline-offset: -1px; }
+    .chart-column.hidden { display: none; }
+    .split-divider { width: 4px; background: #2a2e39; display: none; cursor: col-resize; flex-shrink: 0; }
+    .split-divider.active { display: block; }
 
     .hud-overlay {
       position: absolute; top: 10px; left: 14px; z-index: 10; pointer-events: none;
       display: flex; flex-direction: column; gap: 6px;
     }
-    .hud-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+    .hud-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; flex-wrap: wrap; }
     .hud-symbol { font-weight: 700; font-size: 14px; color: #fff; }
     .hud-ohlc { color: #b2b5be; font-variant-numeric: tabular-nums; }
     .hud-trades { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; }
     .hud-ind { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
 
+    .pane-tag {
+      background: rgba(30, 34, 45, 0.9); border: 1px solid #2a2e39; color: #8b949e;
+      padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700;
+    }
+    .pane-tag.active { color: #58a6ff; border-color: #388bfd; }
+
     .target-range-box {
-      position: absolute;
-      z-index: 6;
-      pointer-events: none;
-      display: none;
-      background: rgba(59, 130, 246, 0.16);
-      border: 1px solid rgba(96, 165, 250, 0.75);
+      position: absolute; z-index: 6; pointer-events: none; display: none;
+      background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(96, 165, 250, 0.75);
     }
     .target-tooltip {
-      position: fixed;
-      z-index: 60;
-      pointer-events: none;
-      display: none;
-      background: #1d4ed8;
-      color: #ffffff;
-      border: 1px solid #60a5fa;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 11.5px;
-      line-height: 1.38;
-      font-variant-numeric: tabular-nums;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
-      white-space: nowrap;
+      position: fixed; z-index: 60; pointer-events: none; display: none;
+      background: #1d4ed8; color: #ffffff; border: 1px solid #60a5fa;
+      border-radius: 6px; padding: 6px 10px; font-size: 11.5px; line-height: 1.38;
+      font-variant-numeric: tabular-nums; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); white-space: nowrap;
     }
 
     .ruler-box {
-      position: absolute;
-      z-index: 7;
-      pointer-events: none;
-      display: none;
-      background: rgba(56, 139, 253, 0.16);
-      border: 1px solid rgba(88, 166, 255, 0.85);
+      position: absolute; z-index: 7; pointer-events: none; display: none;
+      background: rgba(56, 139, 253, 0.16); border: 1px solid rgba(88, 166, 255, 0.85);
     }
     .ruler-tooltip {
-      position: fixed;
-      z-index: 61;
-      pointer-events: none;
-      display: none;
-      background: #1f6feb;
-      color: #ffffff;
-      border: 1px solid #79c0ff;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 11.5px;
-      line-height: 1.38;
-      font-variant-numeric: tabular-nums;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
-      white-space: nowrap;
+      position: fixed; z-index: 61; pointer-events: none; display: none;
+      background: #1f6feb; color: #ffffff; border: 1px solid #79c0ff;
+      border-radius: 6px; padding: 6px 10px; font-size: 11.5px; line-height: 1.38;
+      font-variant-numeric: tabular-nums; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); white-space: nowrap;
     }
 
     .live-trade-pill {
-      position: absolute;
-      z-index: 9;
-      pointer-events: none;
-      display: none;
-      transform: translateY(-50%);
-      padding: 4px 8px;
-      border-radius: 5px;
-      font-size: 11.5px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      background: rgba(19, 23, 34, 0.94);
-      border: 1px solid #2a2e39;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-      white-space: nowrap;
+      position: absolute; z-index: 9; pointer-events: none; display: none;
+      transform: translateY(-50%); padding: 4px 8px; border-radius: 5px;
+      font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+      background: rgba(19, 23, 34, 0.94); border: 1px solid #2a2e39;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); white-space: nowrap;
     }
     .live-trade-pill.profit { border-color: rgba(63, 185, 80, 0.75); color: #3fb950; }
     .live-trade-pill.loss { border-color: rgba(248, 81, 73, 0.75); color: #f85149; }
 
     .trade-tracker {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      padding: 6px 10px;
-      border-radius: 6px;
-      background: rgba(19, 23, 34, 0.92);
-      border: 1px solid #2a2e39;
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      width: fit-content;
+      display: none; align-items: center; gap: 10px; padding: 6px 10px;
+      border-radius: 6px; background: rgba(19, 23, 34, 0.92); border: 1px solid #2a2e39;
+      font-size: 12px; font-variant-numeric: tabular-nums; width: fit-content;
     }
-    .trade-tracker.profit {
-      border-color: rgba(63, 185, 80, 0.55);
-      background: rgba(16, 42, 24, 0.92);
-    }
-    .trade-tracker.loss {
-      border-color: rgba(248, 81, 73, 0.55);
-      background: rgba(48, 18, 22, 0.92);
-    }
+    .trade-tracker.profit { border-color: rgba(63, 185, 80, 0.55); background: rgba(16, 42, 24, 0.92); }
+    .trade-tracker.loss { border-color: rgba(248, 81, 73, 0.55); background: rgba(48, 18, 22, 0.92); }
 
-    #price-chart { flex: 3.2; width: 100%; position: relative; }
-    #vp-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 4;
-    }
-    #vol-chart { flex: 0.9; width: 100%; border-top: 1px solid #1e222d; }
-    #rsi-chart { flex: 1.2; width: 100%; border-top: 1px solid #1e222d; position: relative; }
+    .price-chart-box { flex: 3.2; width: 100%; position: relative; }
+    .vp-canvas-box { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+    .vol-chart-box { flex: 0.9; width: 100%; border-top: 1px solid #1e222d; }
+    .rsi-chart-box { flex: 1.2; width: 100%; border-top: 1px solid #1e222d; position: relative; }
     .rsi-label { position: absolute; top: 4px; left: 14px; z-index: 10; font-size: 11.5px; color: #b2b5be; pointer-events: none; }
 
-    .watchlist {
-      width: 220px; background: #131722; border-left: 1px solid #2a2e39;
-      display: flex; flex-direction: column; overflow-y: auto;
-    }
-    .wl-head { padding: 10px 12px; font-size: 12.5px; font-weight: 600; border-bottom: 1px solid #2a2e39; color: #d1d4dc; }
-    .wl-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 12px; border-bottom: 1px solid #1e222d; cursor: pointer; font-size: 12.5px;
-    }
-    .wl-item:hover { background: #1e222d; }
-    .wl-item.active { background: #1e222d; border-left: 3px solid #2962ff; }
-
     /* Dedicated Journal Dashboard */
-    .journal-view {
-      flex: 1;
-      padding: 18px 20px;
-      background: #0b0e11;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
+    .journal-view { flex: 1; padding: 18px 20px; background: #0b0e11; display: flex; flex-direction: column; gap: 14px; }
     .journal-view.hidden { display: none; }
-    .journal-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
+    .journal-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
     .journal-title { font-size: 17px; font-weight: 700; color: #fff; }
     .journal-sub { font-size: 12.5px; color: #8b949e; margin-top: 2px; }
     .journal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      background: #131722;
-      border: 1px solid #2a2e39;
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .filter-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: #8b949e;
-    }
+    .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #131722; border: 1px solid #2a2e39; border-radius: 8px; padding: 10px 12px; }
+    .filter-group { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8b949e; }
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
-    }
-    .stat-card {
-      background: #131722;
-      border: 1px solid #2a2e39;
-      border-radius: 8px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .stat-card { background: #131722; border: 1px solid #2a2e39; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
     .stat-label { font-size: 11.5px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.4px; }
     .stat-value { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
     .stat-meta { font-size: 11.5px; color: #8b949e; font-variant-numeric: tabular-nums; }
 
-    .summary-card {
-      background: #131722;
-      border: 1px solid #2a2e39;
-      border-radius: 8px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .summary-card { background: #131722; border: 1px solid #2a2e39; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
     .summary-title { font-size: 13px; font-weight: 700; color: #fff; }
     .summary-line { font-size: 12.5px; color: #c9d1d9; line-height: 1.5; font-variant-numeric: tabular-nums; }
 
-    .table-wrap {
-      background: #131722;
-      border: 1px solid #2a2e39;
-      border-radius: 8px;
-      overflow-x: auto;
-    }
+    .table-wrap { background: #131722; border: 1px solid #2a2e39; border-radius: 8px; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-    th, td {
-      padding: 10px 12px;
-      text-align: left;
-      border-bottom: 1px solid #1e222d;
-      white-space: nowrap;
-    }
-    th {
-      background: #171c29;
-      color: #b2b5be;
-      font-weight: 600;
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #1e222d; white-space: nowrap; }
+    th { background: #171c29; color: #b2b5be; font-weight: 600; position: sticky; top: 0; z-index: 1; }
     tr.cycle-parent-row td { background: #141926; font-weight: 500; }
     tr.cycle-parent-row:hover td { background: #1c2335; }
     tr.cycle-sub-row td { background: #0e121a; color: #b2b5be; font-size: 12px; }
     tr.cycle-sub-row:hover td { background: #151b27; }
     tr.cycle-sub-row.collapsed { display: none; }
-    .toggle-cycle-btn {
-      background: #1e222d;
-      border: 1px solid #2a2e39;
-      color: #8b949e;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 11px;
-      margin-right: 6px;
-      line-height: 1.4;
-    }
-    .sub-pill {
-      display: inline-block;
-      color: #58a6ff;
-      font-size: 11px;
-      margin-right: 6px;
-      font-weight: 600;
-    }
-    .badge-long {
-      background: rgba(8, 153, 129, 0.18);
-      color: #3fb950;
-      border: 1px solid rgba(63, 185, 80, 0.35);
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .badge-short {
-      background: rgba(242, 54, 69, 0.18);
-      color: #f85149;
-      border: 1px solid rgba(248, 81, 73, 0.35);
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .del-row-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      color: #8b949e;
-      padding: 2px 6px;
-      font-size: 11.5px;
-    }
-    .del-row-btn:hover {
-      color: #ff7b72;
-      border-color: rgba(248, 81, 73, 0.4);
-      background: rgba(248, 81, 73, 0.12);
-    }
+    .toggle-cycle-btn { background: #1e222d; border: 1px solid #2a2e39; color: #8b949e; padding: 1px 6px; border-radius: 4px; font-size: 11px; margin-right: 6px; line-height: 1.4; }
+    .sub-pill { display: inline-block; color: #58a6ff; font-size: 11px; margin-right: 6px; font-weight: 600; }
+    .badge-long { background: rgba(8, 153, 129, 0.18); color: #3fb950; border: 1px solid rgba(63, 185, 80, 0.35); padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .badge-short { background: rgba(242, 54, 69, 0.18); color: #f85149; border: 1px solid rgba(248, 81, 73, 0.35); padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .del-row-btn { background: transparent; border: 1px solid transparent; color: #8b949e; padding: 2px 6px; font-size: 11.5px; }
+    .del-row-btn:hover { color: #ff7b72; border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.12); }
     .empty-state { padding: 36px 16px; text-align: center; color: #8b949e; font-size: 13px; }
   </style>
 </head>
@@ -353,6 +191,24 @@
       <button class="tf-btn active" data-tf="1d" onclick="setTimeframe('1d')">1D</button>
     </div>
 
+    <button id="splitToggleBtn" onclick="toggleSplitScreen()" title="Toggle synchronized 2-pane split screen">⇄ Split</button>
+    <div class="split-controls" id="splitControls">
+      <span>L:</span>
+      <select id="leftTfSelect" onchange="setSplitPaneTimeframe('left', this.value)">
+        <option value="15m">15m</option>
+        <option value="1h">1H</option>
+        <option value="4h">4H</option>
+        <option value="1d" selected>1D</option>
+      </select>
+      <span>R:</span>
+      <select id="rightTfSelect" onchange="setSplitPaneTimeframe('right', this.value)">
+        <option value="15m">15m</option>
+        <option value="1h">1H</option>
+        <option value="4h" selected>4H</option>
+        <option value="1d">1D</option>
+      </select>
+    </div>
+
     <button class="primary" onclick="loadChartData()">Load Data</button>
     <button id="vpToggleBtn" class="active" onclick="toggleVolumeProfile()" title="Toggle white horizontal Volume Profile (uses 1H source when available)">📊 VP</button>
     <button id="rulerBtn" onclick="toggleRulerMode()" title="Measure price %, bars, duration & volume between two clicks (Esc to clear)">📏 Ruler</button>
@@ -384,9 +240,10 @@
   </div>
 
   <div class="workspace" id="chartWorkspace">
-    <div class="chart-column">
+    <div class="chart-column focused-pane" id="leftColumn" onmousedown="setActivePane('left')">
       <div class="hud-overlay">
         <div class="hud-row">
+          <span class="pane-tag active" id="leftPaneTag">LEFT</span>
           <span class="hud-symbol" id="hudSymbol">ADANIENSOL · 1D · NSE</span>
           <span class="hud-ohlc" id="hudOhlc">O— H— L— C—</span>
         </div>
@@ -409,21 +266,42 @@
         </div>
       </div>
 
-      <div id="price-chart">
-        <canvas id="vp-canvas"></canvas>
+      <div id="price-chart" class="price-chart-box">
+        <canvas id="vp-canvas" class="vp-canvas-box"></canvas>
         <div class="target-range-box" id="targetRangeBox"></div>
         <div class="ruler-box" id="rulerBox"></div>
         <div class="live-trade-pill" id="liveTradePill"></div>
       </div>
-      <div id="vol-chart"></div>
-      <div id="rsi-chart">
+      <div id="vol-chart" class="vol-chart-box"></div>
+      <div id="rsi-chart" class="rsi-chart-box">
         <div class="rsi-label">RSI 14 SMA 14 &nbsp;<b style="color:#d2a8ff" id="valRsi">—</b> &nbsp;<b style="color:#f2c94c" id="valRsiSma">—</b></div>
       </div>
     </div>
 
-    <div class="watchlist">
-      <div class="wl-head">Watchlist (NSE)</div>
-      <div id="watchlistList"></div>
+    <div class="split-divider" id="splitDivider"></div>
+
+    <div class="chart-column hidden" id="rightColumn" onmousedown="setActivePane('right')">
+      <div class="hud-overlay">
+        <div class="hud-row">
+          <span class="pane-tag" id="rightPaneTag">RIGHT</span>
+          <span class="hud-symbol" id="hudSymbolRight">ADANIENSOL · 4H · NSE</span>
+          <span class="hud-ohlc" id="hudOhlcRight">O— H— L— C—</span>
+        </div>
+        <div class="hud-ind">
+          <span>EMA 9 <b style="color:#f2c94c" id="valEma9Right">—</b></span>
+          <span>EMA 21 <b style="color:#2962ff" id="valEma21Right">—</b></span>
+          <span>EMA 200 <b style="color:#7b61ff" id="valEma200Right">—</b></span>
+        </div>
+      </div>
+
+      <div id="price-chart-right" class="price-chart-box">
+        <canvas id="vp-canvas-right" class="vp-canvas-box"></canvas>
+        <div class="live-trade-pill" id="liveTradePillRight"></div>
+      </div>
+      <div id="vol-chart-right" class="vol-chart-box"></div>
+      <div id="rsi-chart-right" class="rsi-chart-box">
+        <div class="rsi-label">RSI 14 SMA 14 &nbsp;<b style="color:#d2a8ff" id="valRsiRight">—</b> &nbsp;<b style="color:#f2c94c" id="valRsiSmaRight">—</b></div>
+      </div>
     </div>
   </div>
 
@@ -518,11 +396,6 @@
   <script>
     const WORKER_URL = "https://replay-data-api.sr-25u10768.workers.dev";
     const JOURNAL_STORAGE_KEY = "tradeone_replay_journal_v1";
-    const WATCHLIST = [
-      "ADANIENSOL", "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
-      "COFORGE", "BHARTIARTL", "DEEPAKNTR", "PERSISTENT", "TECHM",
-      "DEEPAKFERT", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL"
-    ];
 
     const SYMBOL_ALIASES = {
       HIMADRI: "HSCL",
@@ -530,18 +403,32 @@
       HIMADRISPECIALITY: "HSCL",
     };
 
-    const SUGGESTED_SYMBOLS = Array.from(new Set([
-      ...WATCHLIST,
+    const SUGGESTED_SYMBOLS = [
+      "ADANIENSOL", "SWANCORP", "PIDILITIND", "FLUOROCHEM", "CYIENT",
+      "COFORGE", "BHARTIARTL", "DEEPAKNTR", "PERSISTENT", "TECHM",
+      "DEEPAKFERT", "RELIANCE", "TCS", "HDFCBANK", "RAILTEL",
       "HSCL", "INFY", "WIPRO", "ICICIBANK", "SBIN", "TATAMOTORS", "LT", "SUNPHARMA"
-    ]));
+    ];
 
     let activeInterval = "1d";
     let currentTickerCode = "ADANIENSOL";
+    let isSplitScreen = false;
+    let activePaneSide = "left";
+    let leftInterval = "1d";
+    let rightInterval = "4h";
+
     let fullCandles = [];
     let fullEma9 = [], fullEma21 = [], fullEma200 = [];
     let fullVol = [], fullVolSma = [];
     let fullRsi14 = [], fullRsiSma = [];
     let currentIndex = 0;
+
+    let rightCandles = [];
+    let rightEma9 = [], rightEma21 = [], rightEma200 = [];
+    let rightVol = [], rightVolSma = [];
+    let rightRsi14 = [], rightRsiSma = [];
+    let rightIndex = 0;
+
     let playTimer = null;
     let isCutMode = false;
     let isTargetCursorMode = false;
@@ -556,6 +443,8 @@
     let expandedCycles = new Set();
     let slPriceLine = null;
     let targetPriceLine = null;
+    let rightSlPriceLine = null;
+    let rightTargetPriceLine = null;
 
     const sessionCustomCandles = {};
     const sessionReplayState = {};
@@ -608,19 +497,32 @@
       updateLiveTradePill();
     }
 
+    function focusRightAroundCutoff(lookbackBars = 140) {
+      if (!isSplitScreen || !rightCandles.length || rightIndex <= 0) return;
+      const targetLogical = rightIndex - 1;
+      const from = Math.max(0, targetLogical - lookbackBars);
+      const to = targetLogical + 6;
+      rightPriceChart.timeScale().setVisibleLogicalRange({ from, to });
+      scheduleVolumeProfileDraw();
+      updateLiveTradePill();
+    }
+
     function saveCurrentReplayState() {
-      if (!fullCandles.length || currentIndex <= 0) return;
-      const activeCandle = fullCandles[Math.min(currentIndex - 1, fullCandles.length - 1)];
+      const refIndex = (isSplitScreen && activePaneSide === "right") ? rightIndex : currentIndex;
+      const refCandles = (isSplitScreen && activePaneSide === "right") ? rightCandles : fullCandles;
+      const refTf = (isSplitScreen && activePaneSide === "right") ? rightInterval : activeInterval;
+      if (!refCandles.length || refIndex <= 0) return;
+      const activeCandle = refCandles[Math.min(refIndex - 1, refCandles.length - 1)];
       const range = priceChart.timeScale().getVisibleLogicalRange();
       const snapshot = {
-        currentIndex,
+        currentIndex: refIndex,
         cutoffTime: activeCandle?.time ?? null,
         position: cloneReplayPosition(position),
         realizedPnl,
         visibleRange: range ? { from: range.from, to: range.to } : null,
       };
       for (const code of getCandidateTickerCodes(currentTickerCode)) {
-        const key = `${code}_${String(activeInterval || "").toUpperCase()}`;
+        const key = `${code}_${String(refTf || "").toUpperCase()}`;
         sessionReplayState[key] = snapshot;
       }
     }
@@ -712,35 +614,23 @@
       if (rawTime === undefined || rawTime === null) return NaN;
       const trimmed = String(rawTime).trim();
       if (!trimmed) return NaN;
-
       if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
         const num = Number(trimmed);
         if (!Number.isFinite(num)) return NaN;
         return num > 1e12 ? Math.floor(num / 1000) : Math.floor(num);
       }
-
       const normalized = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
       const parsedMs = Date.parse(normalized);
-      if (Number.isFinite(parsedMs)) {
-        return Math.floor(parsedMs / 1000);
-      }
-      return NaN;
+      return Number.isFinite(parsedMs) ? Math.floor(parsedMs / 1000) : NaN;
     }
 
     function parseCsvTextToCandles(csvText) {
-      const lines = csvText
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(line => line.length > 0);
-
+      const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (!lines.length) return [];
-
       const delimiter = lines[0].includes("\t") ? "\t" : (lines[0].includes(";") ? ";" : ",");
       const firstCells = lines[0].split(delimiter).map(c => c.trim().toLowerCase().replace(/^["']|["']$/g, ""));
-
       const hasHeader = firstCells.some(c => ["time", "timestamp", "date", "datetime", "open", "close"].includes(c));
       let timeIdx = 0, openIdx = 1, highIdx = 2, lowIdx = 3, closeIdx = 4, volIdx = 5;
-
       if (hasHeader) {
         const tCol = firstCells.findIndex(c => ["time", "timestamp", "date", "datetime"].includes(c));
         const oCol = firstCells.findIndex(c => c === "open");
@@ -755,10 +645,8 @@
         if (cCol >= 0) closeIdx = cCol;
         if (vCol >= 0) volIdx = vCol;
       }
-
       const startRow = hasHeader ? 1 : 0;
       const parsed = [];
-
       for (let i = startRow; i < lines.length; i++) {
         const cols = lines[i].split(delimiter).map(c => c.trim().replace(/^["']|["']$/g, ""));
         const unixTime = parseTimestampToUnixSeconds(cols[timeIdx]);
@@ -767,44 +655,20 @@
         const low = Number(cols[lowIdx]);
         const close = Number(cols[closeIdx]);
         const volume = cols[volIdx] !== undefined && cols[volIdx] !== "" ? Number(cols[volIdx]) : 0;
-
-        if (
-          !Number.isFinite(unixTime) || unixTime <= 0 ||
-          !Number.isFinite(open) || !Number.isFinite(high) ||
-          !Number.isFinite(low) || !Number.isFinite(close) ||
-          high < low
-        ) {
-          continue;
-        }
-
-        parsed.push({
-          time: unixTime,
-          open,
-          high,
-          low,
-          close,
-          volume: Number.isFinite(volume) ? volume : 0,
-        });
+        if (!Number.isFinite(unixTime) || unixTime <= 0 || !Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || high < low) continue;
+        parsed.push({ time: unixTime, open, high, low, close, volume: Number.isFinite(volume) ? volume : 0 });
       }
-
       parsed.sort((a, b) => a.time - b.time);
       const deduped = [];
       for (const row of parsed) {
-        if (deduped.length && deduped[deduped.length - 1].time === row.time) {
-          deduped[deduped.length - 1] = row;
-        } else {
-          deduped.push(row);
-        }
+        if (deduped.length && deduped[deduped.length - 1].time === row.time) deduped[deduped.length - 1] = row;
+        else deduped.push(row);
       }
       return deduped;
     }
 
     function inferTickerAndTfFromFilename(filename, fallbackTicker, fallbackTf) {
-      const base = String(filename || "")
-        .replace(/\.[^/.]+$/, "")
-        .trim()
-        .toUpperCase();
-
+      const base = String(filename || "").replace(/\.[^/.]+$/, "").trim().toUpperCase();
       let inferredTf = null;
       let cleaned = base;
       const tfMatch = base.match(/[_-](15M|1H|4H|1D)$/);
@@ -812,20 +676,14 @@
         inferredTf = tfMatch[1].toLowerCase();
         cleaned = base.slice(0, tfMatch.index);
       }
-
       const inferredTicker = cleaned ? resolveTickerCode(cleaned) : resolveTickerCode(fallbackTicker);
-      return {
-        ticker: inferredTicker || resolveTickerCode(fallbackTicker),
-        tf: inferredTf || fallbackTf,
-      };
+      return { ticker: inferredTicker || resolveTickerCode(fallbackTicker), tf: inferredTf || fallbackTf };
     }
 
     async function handleCsvFilesSelected(event) {
       const files = Array.from(event.target?.files || []);
       if (!files.length) return;
-
       saveCurrentReplayState();
-
       const statusEl = document.getElementById("status");
       const currentInputTicker = resolveTickerCode(document.getElementById("symbolInput").value || currentTickerCode || "ADANIENSOL");
       let lastLoadedTicker = currentInputTicker;
@@ -836,10 +694,8 @@
         const text = await file.text();
         const candles = parseCsvTextToCandles(text);
         if (!candles.length) continue;
-
         const { ticker, tf } = inferTickerAndTfFromFilename(file.name, currentInputTicker, activeInterval);
-        const key = `${ticker}_${tf.toUpperCase()}`;
-        sessionCustomCandles[key] = candles;
+        sessionCustomCandles[`${ticker}_${tf.toUpperCase()}`] = candles;
         for (const code of getCandidateTickerCodes(ticker)) {
           delete sessionReplayState[`${code}_${tf.toUpperCase()}`];
         }
@@ -852,13 +708,11 @@
         statusEl.textContent = "CSV import failed: no valid OHLC candles found.";
         return;
       }
-
       document.getElementById("symbolInput").value = lastLoadedTicker;
       activeInterval = lastLoadedTf;
-      document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.tf === activeInterval);
-      });
-
+      leftInterval = lastLoadedTf;
+      document.getElementById("leftTfSelect").value = leftInterval;
+      document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === activeInterval));
       await loadChartData({ preserveSavedState: true });
     }
 
@@ -868,26 +722,20 @@
         if (!raw) return [];
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
-      } catch (err) {
-        console.warn("Unable to read trade journal from localStorage:", err);
+      } catch {
         return [];
       }
     }
 
     function saveJournalToStorage() {
-      try {
-        localStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify(tradeJournal));
-      } catch (err) {
-        console.warn("Unable to save trade journal to localStorage:", err);
-      }
+      try { localStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify(tradeJournal)); } catch {}
       updateJournalBadge();
     }
 
     function updateJournalBadge() {
       const badge = document.getElementById("journalCountBadge");
       if (!badge) return;
-      const cycleCount = buildTradeCycles(tradeJournal).length;
-      badge.textContent = `${cycleCount}c`;
+      badge.textContent = `${buildTradeCycles(tradeJournal).length}c`;
     }
 
     function switchView(viewName) {
@@ -902,19 +750,14 @@
       document.getElementById("journalView").classList.toggle("hidden", !isJournal);
       document.getElementById("navChartBtn").classList.toggle("active", !isJournal);
       document.getElementById("navJournalBtn").classList.toggle("active", isJournal);
-
-      if (!isJournal) {
-        resizeAllCharts();
-      } else {
-        renderJournalDashboard();
-      }
+      if (!isJournal) resizeAllCharts();
+      else renderJournalDashboard();
     }
 
     function resolveTickerCode(raw) {
-      let s = String(raw || "").trim().toUpperCase().replace(/\.NS$/, "");
+      const s = String(raw || "").trim().toUpperCase().replace(/\.NS$/, "");
       if (!s) return "ADANIENSOL";
-      if (SYMBOL_ALIASES[s]) return SYMBOL_ALIASES[s];
-      return s;
+      return SYMBOL_ALIASES[s] || s;
     }
 
     function normalizeSymbol(raw) {
@@ -926,37 +769,75 @@
     }
 
     function populateSuggestions() {
-      const aliasKeys = Object.keys(SYMBOL_ALIASES);
-      const allOptions = Array.from(new Set([...SUGGESTED_SYMBOLS, ...aliasKeys]));
-      document.getElementById("symbolSuggestions").innerHTML = allOptions
-        .map(sym => `<option value="${sym}"></option>`)
-        .join("");
+      const allOptions = Array.from(new Set([...SUGGESTED_SYMBOLS, ...Object.keys(SYMBOL_ALIASES)]));
+      document.getElementById("symbolSuggestions").innerHTML = allOptions.map(sym => `<option value="${sym}"></option>`).join("");
     }
 
-    function renderWatchlist(activeRaw) {
-      document.getElementById("watchlistList").innerHTML = WATCHLIST.map(sym => `
-        <div class="wl-item ${sym === activeRaw ? "active" : ""}" onclick="selectWatchlist('${sym}')">
-          <span><b>${sym}</b> <span style="color:#787b86;font-size:10px;">NSE</span></span>
-          <span style="color:#787b86;font-size:11px;">→</span>
-        </div>
-      `).join("");
+    function setActivePane(side) {
+      activePaneSide = side;
+      document.getElementById("leftColumn").classList.toggle("focused-pane", side === "left");
+      document.getElementById("rightColumn").classList.toggle("focused-pane", side === "right");
+      document.getElementById("leftPaneTag").classList.toggle("active", side === "left");
+      document.getElementById("rightPaneTag").classList.toggle("active", side === "right");
+      updateStatusBar();
     }
 
-    function selectWatchlist(sym) {
+    function toggleSplitScreen() {
       saveCurrentReplayState();
-      document.getElementById("symbolInput").value = sym;
-      loadChartData();
+      pauseReplay();
+      isSplitScreen = !isSplitScreen;
+      document.getElementById("splitToggleBtn").classList.toggle("active", isSplitScreen);
+      document.getElementById("splitControls").classList.toggle("active", isSplitScreen);
+      document.getElementById("rightColumn").classList.toggle("hidden", !isSplitScreen);
+      document.getElementById("splitDivider").classList.toggle("active", isSplitScreen);
+
+      if (isSplitScreen) {
+        leftInterval = activeInterval;
+        if (rightInterval === leftInterval) {
+          rightInterval = leftInterval === "1d" ? "4h" : "1d";
+        }
+        document.getElementById("leftTfSelect").value = leftInterval;
+        document.getElementById("rightTfSelect").value = rightInterval;
+        const liveCandle = fullCandles[Math.min(Math.max(0, currentIndex - 1), Math.max(0, fullCandles.length - 1))];
+        if (liveCandle) setSharedCutoffForTicker(currentTickerCode, liveCandle.time);
+        resizeAllCharts();
+        loadRightPaneData({ syncFromSharedCutoff: true });
+      } else {
+        setActivePane("left");
+        activeInterval = leftInterval;
+        document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === activeInterval));
+        resizeAllCharts();
+        updateTradeMarker();
+        updateStatusBar();
+      }
+    }
+
+    function setSplitPaneTimeframe(side, tf) {
+      saveCurrentReplayState();
+      if (side === "left") {
+        leftInterval = tf;
+        activeInterval = tf;
+        document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === tf));
+        const liveCandle = fullCandles[Math.min(Math.max(0, currentIndex - 1), Math.max(0, fullCandles.length - 1))];
+        if (liveCandle) setSharedCutoffForTicker(currentTickerCode, liveCandle.time);
+        loadChartData({ preserveSavedState: true, syncFromSharedCutoff: Boolean(liveCandle) });
+      } else {
+        rightInterval = tf;
+        const refCandle = activePaneSide === "left"
+          ? fullCandles[Math.min(Math.max(0, currentIndex - 1), Math.max(0, fullCandles.length - 1))]
+          : rightCandles[Math.min(Math.max(0, rightIndex - 1), Math.max(0, rightCandles.length - 1))];
+        if (refCandle) setSharedCutoffForTicker(currentTickerCode, refCandle.time);
+        loadRightPaneData({ syncFromSharedCutoff: Boolean(refCandle) });
+      }
     }
 
     function setTimeframe(tf) {
-      const liveCandle = fullCandles.length && currentIndex > 0
-        ? fullCandles[Math.min(currentIndex - 1, fullCandles.length - 1)]
-        : null;
-      if (liveCandle) {
-        setSharedCutoffForTicker(currentTickerCode, liveCandle.time);
-      }
+      const liveCandle = fullCandles.length && currentIndex > 0 ? fullCandles[Math.min(currentIndex - 1, fullCandles.length - 1)] : null;
+      if (liveCandle) setSharedCutoffForTicker(currentTickerCode, liveCandle.time);
       saveCurrentReplayState();
       activeInterval = tf;
+      leftInterval = tf;
+      document.getElementById("leftTfSelect").value = tf;
       document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === tf));
       loadChartData({ preserveSavedState: true, syncFromSharedCutoff: Boolean(liveCandle) });
     }
@@ -969,62 +850,103 @@
       rightPriceScale: { borderColor: "#2a2e39" },
     };
 
-    const priceContainer = document.getElementById("price-chart");
+    function createChartBundle(priceId, volId, rsiId, candleOpts = {}) {
+      const priceEl = document.getElementById(priceId);
+      const volEl = document.getElementById(volId);
+      const rsiEl = document.getElementById(rsiId);
+      const priceChart = LightweightCharts.createChart(priceEl, baseChartOptions);
+      const candleSeries = priceChart.addCandlestickSeries({
+        upColor: "#ffffff", downColor: "#0b0e11",
+        borderUpColor: "#ffffff", borderDownColor: "#8b949e",
+        wickUpColor: "#ffffff", wickDownColor: "#8b949e",
+        ...candleOpts,
+      });
+      const ema9Series = priceChart.addLineSeries({ color: "#f2c94c", lineWidth: 1.5, priceLineVisible: false });
+      const ema21Series = priceChart.addLineSeries({ color: "#2962ff", lineWidth: 1.5, priceLineVisible: false });
+      const ema200Series = priceChart.addLineSeries({ color: "#7b61ff", lineWidth: 1.5, priceLineVisible: false });
+
+      const volChart = LightweightCharts.createChart(volEl, { ...baseChartOptions, timeScale: { visible: false } });
+      const volSeries = volChart.addHistogramSeries({ priceFormat: { type: "volume" } });
+      const volSmaSeries = volChart.addLineSeries({ color: "#f2c94c", lineWidth: 1, priceLineVisible: false });
+
+      const rsiChart = LightweightCharts.createChart(rsiEl, baseChartOptions);
+      const rsiSeries = rsiChart.addLineSeries({ color: "#d2a8ff", lineWidth: 1.5, priceLineVisible: false });
+      const rsiSmaSeries = rsiChart.addLineSeries({ color: "#f2c94c", lineWidth: 1.2, priceLineVisible: false });
+
+      [70, 50, 30].forEach(level => {
+        rsiSeries.createPriceLine({
+          price: level, color: level === 50 ? "#484f58" : "#6e7681",
+          lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true,
+        });
+      });
+
+      return { priceEl, volEl, rsiEl, priceChart, candleSeries, ema9Series, ema21Series, ema200Series, volChart, volSeries, volSmaSeries, rsiChart, rsiSeries, rsiSmaSeries };
+    }
+
+    const leftBundle = createChartBundle("price-chart", "vol-chart", "rsi-chart");
+    const rightBundle = createChartBundle("price-chart-right", "vol-chart-right", "rsi-chart-right");
+
+    const priceContainer = leftBundle.priceEl;
+    const priceChart = leftBundle.priceChart;
+    const candleSeries = leftBundle.candleSeries;
+    const ema9Series = leftBundle.ema9Series;
+    const ema21Series = leftBundle.ema21Series;
+    const ema200Series = leftBundle.ema200Series;
+    const volContainer = leftBundle.volEl;
+    const volChart = leftBundle.volChart;
+    const volSeries = leftBundle.volSeries;
+    const volSmaSeries = leftBundle.volSmaSeries;
+    const rsiContainer = leftBundle.rsiEl;
+    const rsiChart = leftBundle.rsiChart;
+    const rsiSeries = leftBundle.rsiSeries;
+    const rsiSmaSeries = leftBundle.rsiSmaSeries;
+
+    const rightPriceContainer = rightBundle.priceEl;
+    const rightPriceChart = rightBundle.priceChart;
+    const rightCandleSeries = rightBundle.candleSeries;
+    const rightEma9Series = rightBundle.ema9Series;
+    const rightEma21Series = rightBundle.ema21Series;
+    const rightEma200Series = rightBundle.ema200Series;
+    const rightVolContainer = rightBundle.volEl;
+    const rightVolChart = rightBundle.volChart;
+    const rightVolSeries = rightBundle.volSeries;
+    const rightVolSmaSeries = rightBundle.volSmaSeries;
+    const rightRsiContainer = rightBundle.rsiEl;
+    const rightRsiChart = rightBundle.rsiChart;
+    const rightRsiSeries = rightBundle.rsiSeries;
+    const rightRsiSmaSeries = rightBundle.rsiSmaSeries;
+
     const vpCanvas = document.getElementById("vp-canvas");
+    const vpCanvasRight = document.getElementById("vp-canvas-right");
     const targetRangeBox = document.getElementById("targetRangeBox");
     const targetTooltip = document.getElementById("targetTooltip");
     const rulerBox = document.getElementById("rulerBox");
     const rulerTooltip = document.getElementById("rulerTooltip");
     const liveTradePill = document.getElementById("liveTradePill");
-    const priceChart = LightweightCharts.createChart(priceContainer, baseChartOptions);
-    const candleSeries = priceChart.addCandlestickSeries({
-      upColor: "#ffffff",
-      downColor: "#0b0e11",
-      borderUpColor: "#ffffff",
-      borderDownColor: "#8b949e",
-      wickUpColor: "#ffffff",
-      wickDownColor: "#8b949e",
-    });
-    const ema9Series = priceChart.addLineSeries({ color: "#f2c94c", lineWidth: 1.5, priceLineVisible: false });
-    const ema21Series = priceChart.addLineSeries({ color: "#2962ff", lineWidth: 1.5, priceLineVisible: false });
-    const ema200Series = priceChart.addLineSeries({ color: "#7b61ff", lineWidth: 1.5, priceLineVisible: false });
+    const liveTradePillRight = document.getElementById("liveTradePillRight");
 
-    const volContainer = document.getElementById("vol-chart");
-    const volChart = LightweightCharts.createChart(volContainer, {
-      ...baseChartOptions,
-      timeScale: { visible: false },
-    });
-    const volSeries = volChart.addHistogramSeries({ priceFormat: { type: "volume" } });
-    const volSmaSeries = volChart.addLineSeries({ color: "#f2c94c", lineWidth: 1, priceLineVisible: false });
-
-    const rsiContainer = document.getElementById("rsi-chart");
-    const rsiChart = LightweightCharts.createChart(rsiContainer, baseChartOptions);
-    const rsiSeries = rsiChart.addLineSeries({ color: "#d2a8ff", lineWidth: 1.5, priceLineVisible: false });
-    const rsiSmaSeries = rsiChart.addLineSeries({ color: "#f2c94c", lineWidth: 1.2, priceLineVisible: false });
-
-    [70, 50, 30].forEach(level => {
-      rsiSeries.createPriceLine({
-        price: level,
-        color: level === 50 ? "#484f58" : "#6e7681",
-        lineWidth: 1,
-        lineStyle: LightweightCharts.LineStyle.Dashed,
-        axisLabelVisible: true,
-      });
-    });
-
-    const allCharts = [priceChart, volChart, rsiChart];
-    allCharts.forEach((chart, idx) => {
-      chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
-        if (!range) return;
-        allCharts.forEach((other, oIdx) => {
-          if (idx !== oIdx) other.timeScale().setVisibleLogicalRange(range);
+    function wireGroupSync(bundle, onPriceSync) {
+      const charts = [bundle.priceChart, bundle.volChart, bundle.rsiChart];
+      charts.forEach((chart, idx) => {
+        chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+          if (!range) return;
+          charts.forEach((other, oIdx) => {
+            if (idx !== oIdx) other.timeScale().setVisibleLogicalRange(range);
+          });
+          if (idx === 0) onPriceSync();
         });
-        if (idx === 0) {
-          scheduleVolumeProfileDraw();
-          renderRulerOverlay();
-          updateLiveTradePill();
-        }
       });
+    }
+
+    wireGroupSync(leftBundle, () => {
+      scheduleVolumeProfileDraw();
+      renderRulerOverlay();
+      updateLiveTradePill();
+    });
+
+    wireGroupSync(rightBundle, () => {
+      scheduleVolumeProfileDraw();
+      updateLiveTradePill();
     });
 
     function toggleVolumeProfile() {
@@ -1038,53 +960,52 @@
       vpRafPending = true;
       requestAnimationFrame(() => {
         vpRafPending = false;
-        drawVolumeProfile();
+        drawVolumeProfileOn(priceContainer, vpCanvas, priceChart, candleSeries, fullCandles, currentIndex, activeInterval);
+        if (isSplitScreen) {
+          drawVolumeProfileOn(rightPriceContainer, vpCanvasRight, rightPriceChart, rightCandleSeries, rightCandles, rightIndex, rightInterval);
+        }
       });
     }
 
-    function drawVolumeProfile() {
-      if (!vpCanvas) return;
-      const w = priceContainer.clientWidth;
-      const h = priceContainer.clientHeight;
+    function drawVolumeProfileOn(container, canvas, chart, series, candles, index, tf) {
+      if (!canvas) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
       if (w <= 0 || h <= 0) return;
 
       const dpr = window.devicePixelRatio || 1;
-      if (vpCanvas.width !== Math.floor(w * dpr) || vpCanvas.height !== Math.floor(h * dpr)) {
-        vpCanvas.width = Math.floor(w * dpr);
-        vpCanvas.height = Math.floor(h * dpr);
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
       }
 
-      const ctx = vpCanvas.getContext("2d");
+      const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      if (!showVolumeProfile || !fullCandles.length || currentIndex <= 0) return;
-
-      const range = priceChart.timeScale().getVisibleLogicalRange();
+      if (!showVolumeProfile || !candles.length || index <= 0) return;
+      const range = chart.timeScale().getVisibleLogicalRange();
       if (!range) return;
 
       const fromIdx = Math.max(0, Math.floor(range.from));
-      const toIdx = Math.min(currentIndex - 1, Math.ceil(range.to));
+      const toIdx = Math.min(index - 1, Math.ceil(range.to));
       if (toIdx < fromIdx) return;
 
-      const visibleSlice = fullCandles.slice(fromIdx, toIdx + 1);
+      const visibleSlice = candles.slice(fromIdx, toIdx + 1);
       if (!visibleSlice.length) return;
 
-      const tStart = visibleSlice[0].time;
-      const tEnd = visibleSlice[visibleSlice.length - 1].time;
-
       let sourceCandles = visibleSlice;
-      if (activeInterval === "4h") {
-        const h1Match = findSessionCsvCandles(currentTickerCode, "1h", { allowResample: false });
-        const h1All = h1Match?.candles;
-        if (h1All && h1All.length) {
+      if (tf === "4h") {
+        const h1All = findSessionCsvCandles(currentTickerCode, "1h", { allowResample: false })?.candles;
+        if (h1All?.length) {
+          const tStart = visibleSlice[0].time;
+          const tEnd = visibleSlice[visibleSlice.length - 1].time;
           const h1Slice = h1All.filter(c => c.time >= tStart && c.time <= tEnd + 4 * 3600);
           if (h1Slice.length) sourceCandles = h1Slice;
         }
       }
 
-      let minP = Infinity;
-      let maxP = -Infinity;
+      let minP = Infinity, maxP = -Infinity;
       for (const c of sourceCandles) {
         if (c.low < minP) minP = c.low;
         if (c.high > maxP) maxP = c.high;
@@ -1094,54 +1015,40 @@
       const bins = 40;
       const step = (maxP - minP) / bins;
       const volumes = new Array(bins).fill(0);
-
       for (const c of sourceCandles) {
         const vol = Number(c.volume) || 0;
         if (vol <= 0) continue;
         const lowBin = Math.max(0, Math.min(bins - 1, Math.floor((c.low - minP) / step)));
         const highBin = Math.max(0, Math.min(bins - 1, Math.floor((c.high - minP) / step)));
-        const span = highBin - lowBin + 1;
-        const perBin = vol / span;
-        for (let b = lowBin; b <= highBin; b++) {
-          volumes[b] += perBin;
-        }
+        const perBin = vol / (highBin - lowBin + 1);
+        for (let b = lowBin; b <= highBin; b++) volumes[b] += perBin;
       }
 
-      let maxVol = 0;
-      let pocBin = 0;
+      let maxVol = 0, pocBin = 0;
       for (let b = 0; b < bins; b++) {
-        if (volumes[b] > maxVol) {
-          maxVol = volumes[b];
-          pocBin = b;
-        }
+        if (volumes[b] > maxVol) { maxVol = volumes[b]; pocBin = b; }
       }
       if (maxVol <= 0) return;
 
       const maxBarWidth = Math.min(180, w * 0.18);
-
       for (let b = 0; b < bins; b++) {
         if (volumes[b] <= 0) continue;
-        const pLow = minP + b * step;
-        const pHigh = pLow + step;
-        const y1 = candleSeries.priceToCoordinate(pHigh);
-        const y2 = candleSeries.priceToCoordinate(pLow);
+        const y1 = series.priceToCoordinate(minP + (b + 1) * step);
+        const y2 = series.priceToCoordinate(minP + b * step);
         if (y1 === null || y2 === null || !Number.isFinite(y1) || !Number.isFinite(y2)) continue;
-
         const barTop = Math.min(y1, y2);
         const barHeight = Math.max(1.5, Math.abs(y2 - y1) - 1);
         const barWidth = (volumes[b] / maxVol) * maxBarWidth;
-
         if (b === pocBin) {
           ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
           ctx.fillRect(0, barTop, barWidth, barHeight);
-          const pocY = barTop + barHeight / 2;
           ctx.save();
           ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
           ctx.setLineDash([4, 4]);
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(0, pocY);
-          ctx.lineTo(w - 60, pocY);
+          ctx.moveTo(0, barTop + barHeight / 2);
+          ctx.lineTo(w - 60, barTop + barHeight / 2);
           ctx.stroke();
           ctx.restore();
         } else {
@@ -1151,16 +1058,10 @@
       }
     }
 
-    priceContainer.addEventListener("pointerup", () => {
-      scheduleVolumeProfileDraw();
-      renderRulerOverlay();
-      updateLiveTradePill();
-    });
-    priceContainer.addEventListener("wheel", () => {
-      scheduleVolumeProfileDraw();
-      renderRulerOverlay();
-      updateLiveTradePill();
-    }, { passive: true });
+    priceContainer.addEventListener("pointerup", () => { scheduleVolumeProfileDraw(); renderRulerOverlay(); updateLiveTradePill(); });
+    priceContainer.addEventListener("wheel", () => { scheduleVolumeProfileDraw(); renderRulerOverlay(); updateLiveTradePill(); }, { passive: true });
+    rightPriceContainer.addEventListener("pointerup", () => { scheduleVolumeProfileDraw(); updateLiveTradePill(); });
+    rightPriceContainer.addEventListener("wheel", () => { scheduleVolumeProfileDraw(); updateLiveTradePill(); }, { passive: true });
 
     function formatCompactVol(v) {
       if (!Number.isFinite(v) || v <= 0) return "0";
@@ -1170,154 +1071,108 @@
       return String(Math.round(v));
     }
 
-    function hideRulerOverlay() {
-      rulerBox.style.display = "none";
-      rulerTooltip.style.display = "none";
-    }
-
-    function clearRulerPoints() {
-      rulerAnchor = null;
-      rulerHover = null;
-      hideRulerOverlay();
-    }
+    function hideRulerOverlay() { rulerBox.style.display = "none"; rulerTooltip.style.display = "none"; }
+    function clearRulerPoints() { rulerAnchor = null; rulerHover = null; hideRulerOverlay(); }
 
     function toggleRulerMode(forceState) {
       isRulerMode = forceState !== undefined ? forceState : !isRulerMode;
       if (isRulerMode) {
         if (isCutMode) toggleCutMode(false);
         if (isTargetCursorMode) toggleTargetCursorMode(false);
-      } else {
-        clearRulerPoints();
-      }
-      const btn = document.getElementById("rulerBtn");
-      btn.classList.toggle("active", isRulerMode);
+      } else clearRulerPoints();
+      document.getElementById("rulerBtn").classList.toggle("active", isRulerMode);
       priceContainer.style.cursor = isRulerMode ? "crosshair" : "default";
     }
 
     function renderRulerOverlay() {
-      if (!rulerAnchor) {
-        hideRulerOverlay();
-        return;
-      }
+      if (!rulerAnchor) { hideRulerOverlay(); return; }
       const endPt = rulerHover || rulerAnchor;
       const x1 = priceChart.timeScale().timeToCoordinate(rulerAnchor.time);
       const y1 = candleSeries.priceToCoordinate(rulerAnchor.price);
       const x2 = priceChart.timeScale().timeToCoordinate(endPt.time);
       const y2 = candleSeries.priceToCoordinate(endPt.price);
-      if ([x1, y1, x2, y2].some(v => v === null || !Number.isFinite(v))) {
-        hideRulerOverlay();
-        return;
-      }
-
-      const left = Math.min(x1, x2);
-      const width = Math.max(6, Math.abs(x2 - x1));
-      const top = Math.min(y1, y2);
-      const height = Math.max(4, Math.abs(y2 - y1));
+      if ([x1, y1, x2, y2].some(v => v === null || !Number.isFinite(v))) { hideRulerOverlay(); return; }
 
       rulerBox.style.display = "block";
-      rulerBox.style.left = `${left}px`;
-      rulerBox.style.top = `${top}px`;
-      rulerBox.style.width = `${width}px`;
-      rulerBox.style.height = `${height}px`;
+      rulerBox.style.left = `${Math.min(x1, x2)}px`;
+      rulerBox.style.top = `${Math.min(y1, y2)}px`;
+      rulerBox.style.width = `${Math.max(6, Math.abs(x2 - x1))}px`;
+      rulerBox.style.height = `${Math.max(4, Math.abs(y2 - y1))}px`;
 
       const ptsDiff = endPt.price - rulerAnchor.price;
       const pctDiff = rulerAnchor.price !== 0 ? (ptsDiff / rulerAnchor.price) * 100 : 0;
       const loIdx = Math.max(0, Math.min(rulerAnchor.index, endPt.index));
       const hiIdx = Math.min(fullCandles.length - 1, Math.max(rulerAnchor.index, endPt.index));
-      const bars = Math.max(0, hiIdx - loIdx);
-      const sec = Math.abs(endPt.time - rulerAnchor.time);
       let volSum = 0;
       for (let i = loIdx; i <= hiIdx; i++) volSum += Number(fullCandles[i]?.volume || 0);
 
-      const signPts = ptsDiff >= 0 ? "+" : "";
-      const signPct = pctDiff >= 0 ? "+" : "";
       const rect = priceContainer.getBoundingClientRect();
-      const tipLeft = Math.min(window.innerWidth - 250, rect.left + Math.max(x1, x2) + 12);
-      const tipTop = Math.max(10, rect.top + top - 8);
-
       rulerTooltip.style.display = "block";
-      rulerTooltip.style.left = `${tipLeft}px`;
-      rulerTooltip.style.top = `${tipTop}px`;
+      rulerTooltip.style.left = `${Math.min(window.innerWidth - 250, rect.left + Math.max(x1, x2) + 12)}px`;
+      rulerTooltip.style.top = `${Math.max(10, rect.top + Math.min(y1, y2) - 8)}px`;
       rulerTooltip.innerHTML = `
-        <div><b>${signPts}${ptsDiff.toFixed(2)} (${signPct}${pctDiff.toFixed(2)}%)</b></div>
-        <div>${bars} bars · ${formatDuration(sec)} · Vol ${formatCompactVol(volSum)}</div>
+        <div><b>${ptsDiff >= 0 ? "+" : ""}${ptsDiff.toFixed(2)} (${pctDiff >= 0 ? "+" : ""}${pctDiff.toFixed(2)}%)</b></div>
+        <div>${Math.max(0, hiIdx - loIdx)} bars · ${formatDuration(Math.abs(endPt.time - rulerAnchor.time))} · Vol ${formatCompactVol(volSum)}</div>
       `;
     }
 
-    function updateLiveTradePill() {
-      const activeCandle = fullCandles[currentIndex - 1];
-      if (!position || !activeCandle || document.getElementById("journalView").classList.contains("hidden") === false) {
-        liveTradePill.style.display = "none";
+    function renderPillForPane(pill, chart, series, candles, index) {
+      const activeCandle = candles[index - 1];
+      if (!position || !activeCandle || !document.getElementById("journalView").classList.contains("hidden")) {
+        pill.style.display = "none";
         return;
       }
-      const y = candleSeries.priceToCoordinate(activeCandle.close);
-      const x = priceChart.timeScale().timeToCoordinate(activeCandle.time);
+      const y = series.priceToCoordinate(activeCandle.close);
+      const x = chart.timeScale().timeToCoordinate(activeCandle.time);
       if (y === null || x === null || !Number.isFinite(y) || !Number.isFinite(x)) {
-        liveTradePill.style.display = "none";
+        pill.style.display = "none";
         return;
       }
-      const diffPerShare = position.side === "LONG"
-        ? (activeCandle.close - position.entry)
-        : (position.entry - activeCandle.close);
-      const unreal = diffPerShare * position.qty;
-      const pctChg = (diffPerShare / position.entry) * 100;
+      const diff = position.side === "LONG" ? (activeCandle.close - position.entry) : (position.entry - activeCandle.close);
+      const unreal = diff * position.qty;
+      const pct = (diff / position.entry) * 100;
       const isProfit = unreal >= 0;
       const sign = isProfit ? "+" : "";
-      const maxLeft = Math.max(12, priceContainer.clientWidth - 215);
-
-      liveTradePill.style.display = "block";
-      liveTradePill.style.left = `${Math.min(maxLeft, x + 12)}px`;
-      liveTradePill.style.top = `${Math.max(18, Math.min(priceContainer.clientHeight - 18, y))}px`;
-      liveTradePill.className = `live-trade-pill ${isProfit ? "profit" : "loss"}`;
-      liveTradePill.textContent = `${position.side} ${position.qty}: ${sign}${unreal.toFixed(2)} (${sign}${pctChg.toFixed(2)}%)`;
+      const containerWidth = chart === priceChart ? priceContainer.clientWidth : rightPriceContainer.clientWidth;
+      const containerHeight = chart === priceChart ? priceContainer.clientHeight : rightPriceContainer.clientHeight;
+      pill.style.display = "block";
+      pill.style.left = `${Math.min(Math.max(12, containerWidth - 215), x + 12)}px`;
+      pill.style.top = `${Math.max(18, Math.min(containerHeight - 18, y))}px`;
+      pill.className = `live-trade-pill ${isProfit ? "profit" : "loss"}`;
+      pill.textContent = `${position.side} ${position.qty}: ${sign}${unreal.toFixed(2)} (${sign}${pct.toFixed(2)}%)`;
     }
 
-    function hideTargetCursorOverlay() {
-      targetRangeBox.style.display = "none";
-      targetTooltip.style.display = "none";
+    function updateLiveTradePill() {
+      renderPillForPane(liveTradePill, priceChart, candleSeries, fullCandles, currentIndex);
+      if (isSplitScreen) {
+        renderPillForPane(liveTradePillRight, rightPriceChart, rightCandleSeries, rightCandles, rightIndex);
+      } else {
+        liveTradePillRight.style.display = "none";
+      }
     }
+
+    function hideTargetCursorOverlay() { targetRangeBox.style.display = "none"; targetTooltip.style.display = "none"; }
 
     function getTargetReference() {
       const activeCandle = fullCandles[currentIndex - 1];
       if (!activeCandle) return null;
-      if (position) {
-        return {
-          price: position.entry,
-          time: position.entryTime,
-          index: position.entryIndex,
-          side: position.side,
-          qty: position.qty,
-        };
-      }
-      return {
-        price: activeCandle.close,
-        time: activeCandle.time,
-        index: currentIndex - 1,
-        side: "LONG",
-        qty: Math.max(1, Number(document.getElementById("qtyInput").value) || 1),
-      };
+      if (position) return { price: position.entry, time: position.entryTime, index: position.entryIndex, side: position.side, qty: position.qty };
+      return { price: activeCandle.close, time: activeCandle.time, index: currentIndex - 1, side: "LONG", qty: Math.max(1, Number(document.getElementById("qtyInput").value) || 1) };
     }
 
     function updateTargetPreviewLine() {
-      if (targetPriceLine) {
-        candleSeries.removePriceLine(targetPriceLine);
-        targetPriceLine = null;
-      }
+      if (targetPriceLine) { candleSeries.removePriceLine(targetPriceLine); targetPriceLine = null; }
+      if (rightTargetPriceLine) { rightCandleSeries.removePriceLine(rightTargetPriceLine); rightTargetPriceLine = null; }
       const activeTarget = position ? position.target : (() => {
         const raw = document.getElementById("targetInput")?.value.trim();
         const val = raw ? Number(raw) : NaN;
         return Number.isFinite(val) && val > 0 ? val : null;
       })();
-
       if (activeTarget !== null) {
-        targetPriceLine = candleSeries.createPriceLine({
-          price: activeTarget,
-          color: "#3fb950",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true,
-          title: "Target",
-        });
+        targetPriceLine = candleSeries.createPriceLine({ price: activeTarget, color: "#3fb950", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "Target" });
+        if (isSplitScreen) {
+          rightTargetPriceLine = rightCandleSeries.createPriceLine({ price: activeTarget, color: "#3fb950", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "Target" });
+        }
       }
     }
 
@@ -1327,8 +1182,7 @@
         if (isCutMode) toggleCutMode(false);
         if (isRulerMode) toggleRulerMode(false);
       }
-      const btn = document.getElementById("targetCursorBtn");
-      btn.classList.toggle("active", isTargetCursorMode);
+      document.getElementById("targetCursorBtn").classList.toggle("active", isTargetCursorMode);
       priceContainer.style.cursor = isTargetCursorMode ? "crosshair" : "default";
       if (!isTargetCursorMode) hideTargetCursorOverlay();
     }
@@ -1336,10 +1190,8 @@
     priceContainer.addEventListener("mousemove", e => {
       if (isRulerMode && rulerAnchor && fullCandles.length) {
         const rect = priceContainer.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const hoveredPrice = candleSeries.coordinateToPrice(y);
-        const hoveredTime = priceChart.timeScale().coordinateToTime(x);
+        const hoveredPrice = candleSeries.coordinateToPrice(e.clientY - rect.top);
+        const hoveredTime = priceChart.timeScale().coordinateToTime(e.clientX - rect.left);
         if (hoveredPrice !== null && Number.isFinite(hoveredPrice) && hoveredTime !== null) {
           let idx = fullCandles.findIndex(c => c.time >= hoveredTime);
           if (idx < 0) idx = currentIndex - 1;
@@ -1349,73 +1201,37 @@
           renderRulerOverlay();
         }
       }
-
-      if (!isTargetCursorMode || !fullCandles.length) {
-        hideTargetCursorOverlay();
-        return;
-      }
+      if (!isTargetCursorMode || !fullCandles.length) { hideTargetCursorOverlay(); return; }
       const ref = getTargetReference();
       if (!ref) return;
-
       const rect = priceContainer.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
       const hoveredPrice = candleSeries.coordinateToPrice(y);
-      if (hoveredPrice === null || !Number.isFinite(hoveredPrice)) {
-        hideTargetCursorOverlay();
-        return;
-      }
-
+      if (hoveredPrice === null || !Number.isFinite(hoveredPrice)) { hideTargetCursorOverlay(); return; }
       const refY = candleSeries.priceToCoordinate(ref.price);
       const refX = priceChart.timeScale().timeToCoordinate(ref.time);
-      if (refY === null || !Number.isFinite(refY)) {
-        hideTargetCursorOverlay();
-        return;
-      }
-
-      const left = refX !== null && Number.isFinite(refX) ? Math.min(refX, x) : Math.max(0, x - 40);
-      const width = refX !== null && Number.isFinite(refX) ? Math.max(12, Math.abs(x - refX)) : 40;
-      const top = Math.min(refY, y);
-      const height = Math.max(4, Math.abs(y - refY));
+      if (refY === null || !Number.isFinite(refY)) { hideTargetCursorOverlay(); return; }
 
       targetRangeBox.style.display = "block";
-      targetRangeBox.style.left = `${left}px`;
-      targetRangeBox.style.top = `${top}px`;
-      targetRangeBox.style.width = `${width}px`;
-      targetRangeBox.style.height = `${height}px`;
+      targetRangeBox.style.left = `${refX !== null && Number.isFinite(refX) ? Math.min(refX, x) : Math.max(0, x - 40)}px`;
+      targetRangeBox.style.top = `${Math.min(refY, y)}px`;
+      targetRangeBox.style.width = `${refX !== null && Number.isFinite(refX) ? Math.max(12, Math.abs(x - refX)) : 40}px`;
+      targetRangeBox.style.height = `${Math.max(4, Math.abs(y - refY))}px`;
 
       const ptsDiff = hoveredPrice - ref.price;
       const pctDiff = ref.price !== 0 ? (ptsDiff / ref.price) * 100 : 0;
-      const profitPerShare = ref.side === "SHORT" ? (ref.price - hoveredPrice) : (hoveredPrice - ref.price);
-      const estPnl = profitPerShare * ref.qty;
-
-      const hoveredTime = priceChart.timeScale().coordinateToTime(x);
-      let barSpanText = "";
-      if (hoveredTime !== null) {
-        const idx = fullCandles.findIndex(c => c.time >= hoveredTime);
-        if (idx >= 0) {
-          const bars = Math.abs(idx - ref.index);
-          const sec = Math.abs((fullCandles[idx]?.time || ref.time) - ref.time);
-          barSpanText = ` · ${bars} bars, ${formatDuration(sec)}`;
-        }
-      }
-
-      const signPts = ptsDiff >= 0 ? "+" : "";
-      const signPct = pctDiff >= 0 ? "+" : "";
-      const signPnl = estPnl >= 0 ? "+" : "";
-
+      const estPnl = (ref.side === "SHORT" ? (ref.price - hoveredPrice) : (hoveredPrice - ref.price)) * ref.qty;
       targetTooltip.style.display = "block";
       targetTooltip.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
       targetTooltip.style.top = `${Math.max(10, e.clientY - 46)}px`;
       targetTooltip.innerHTML = `
-        <div><b>${signPts}${ptsDiff.toFixed(2)} (${signPct}${pctDiff.toFixed(2)}%)</b> · Tgt ${hoveredPrice.toFixed(2)}</div>
-        <div style="color:#dbeafe;">Est P&amp;L: ${signPnl}${estPnl.toFixed(2)}${barSpanText}</div>
+        <div><b>${ptsDiff >= 0 ? "+" : ""}${ptsDiff.toFixed(2)} (${pctDiff >= 0 ? "+" : ""}${pctDiff.toFixed(2)}%)</b> · Tgt ${hoveredPrice.toFixed(2)}</div>
+        <div style="color:#dbeafe;">Est P&amp;L: ${estPnl >= 0 ? "+" : ""}${estPnl.toFixed(2)}</div>
       `;
     });
 
-    priceContainer.addEventListener("mouseleave", () => {
-      if (isTargetCursorMode) hideTargetCursorOverlay();
-    });
+    priceContainer.addEventListener("mouseleave", () => { if (isTargetCursorMode) hideTargetCursorOverlay(); });
 
     priceChart.subscribeClick(param => {
       if (!param.time) return;
@@ -1424,7 +1240,10 @@
         if (idx > 0) {
           sliceToIndex(idx);
           const cutCandle = fullCandles[currentIndex - 1];
-          if (cutCandle) setSharedCutoffForTicker(currentTickerCode, cutCandle.time);
+          if (cutCandle) {
+            setSharedCutoffForTicker(currentTickerCode, cutCandle.time);
+            syncRightPaneToCutoff(cutCandle.time);
+          }
           focusChartAroundCutoff();
           saveCurrentReplayState();
           toggleCutMode(false);
@@ -1438,15 +1257,8 @@
         idx = Math.max(0, Math.min(idx, currentIndex - 1));
         const c = fullCandles[idx] || fullCandles[currentIndex - 1];
         if (clickedPrice !== null && Number.isFinite(clickedPrice) && c) {
-          if (!rulerAnchor) {
-            rulerAnchor = { time: c.time, price: clickedPrice, index: idx };
-            rulerHover = { time: c.time, price: clickedPrice, index: idx };
-            renderRulerOverlay();
-          } else {
-            rulerHover = { time: c.time, price: clickedPrice, index: idx };
-            renderRulerOverlay();
-            rulerAnchor = null;
-          }
+          if (!rulerAnchor) { rulerAnchor = { time: c.time, price: clickedPrice, index: idx }; rulerHover = { ...rulerAnchor }; renderRulerOverlay(); }
+          else { rulerHover = { time: c.time, price: clickedPrice, index: idx }; renderRulerOverlay(); rulerAnchor = null; }
         }
         return;
       }
@@ -1482,9 +1294,7 @@
       return out;
     }
 
-    function resampleTo4H(candles1h) {
-      return resampleByCount(candles1h, 4);
-    }
+    function resampleTo4H(candles1h) { return resampleByCount(candles1h, 4); }
 
     function calculateEMA(candles, period) {
       if (!candles.length) return [];
@@ -1536,13 +1346,11 @@
       return "60d";
     }
 
-    function updateTradeMarker() {
-      if (slPriceLine) {
-        candleSeries.removePriceLine(slPriceLine);
-        slPriceLine = null;
-      }
+    function applyMarkersToSeries(series, slRefName, isRight) {
+      if (isRight && rightSlPriceLine) { rightCandleSeries.removePriceLine(rightSlPriceLine); rightSlPriceLine = null; }
+      if (!isRight && slPriceLine) { candleSeries.removePriceLine(slPriceLine); slPriceLine = null; }
       if (!position) {
-        candleSeries.setMarkers([]);
+        series.setMarkers([]);
         updateTargetPreviewLine();
         return;
       }
@@ -1550,7 +1358,6 @@
       const entries = Array.isArray(position.entries) && position.entries.length
         ? position.entries
         : [{ time: position.entryTime, price: position.entry, qty: position.qty }];
-
       const markers = entries
         .map((e, idx) => ({
           time: e.time,
@@ -1562,19 +1369,18 @@
             : `${position.side} ${e.qty} @ ${e.price.toFixed(2)}`,
         }))
         .sort((a, b) => a.time - b.time);
-
-      candleSeries.setMarkers(markers);
+      series.setMarkers(markers);
       if (position.stopLoss !== null) {
-        slPriceLine = candleSeries.createPriceLine({
-          price: position.stopLoss,
-          color: "#f85149",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true,
-          title: "SL",
-        });
+        const line = series.createPriceLine({ price: position.stopLoss, color: "#f85149", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "SL" });
+        if (isRight) rightSlPriceLine = line;
+        else slPriceLine = line;
       }
       updateTargetPreviewLine();
+    }
+
+    function updateTradeMarker() {
+      applyMarkersToSeries(candleSeries, "slPriceLine", false);
+      if (isSplitScreen) applyMarkersToSeries(rightCandleSeries, "rightSlPriceLine", true);
     }
 
     function formatDuration(secondsElapsed) {
@@ -1588,9 +1394,7 @@
     }
 
     function parseDurationDays(trade) {
-      if (typeof trade.durationDays === "number" && Number.isFinite(trade.durationDays) && trade.durationDays > 0) {
-        return trade.durationDays;
-      }
+      if (typeof trade.durationDays === "number" && Number.isFinite(trade.durationDays) && trade.durationDays > 0) return trade.durationDays;
       const text = String(trade.duration || "");
       let days = 0;
       const dMatch = text.match(/(\d+)\s*d/i);
@@ -1608,36 +1412,18 @@
     }
 
     function clearChartState(displaySymbol) {
-      fullCandles = [];
-      fullEma9 = [];
-      fullEma21 = [];
-      fullEma200 = [];
-      fullVol = [];
-      fullVolSma = [];
-      fullRsi14 = [];
-      fullRsiSma = [];
-      currentIndex = 0;
-      position = null;
-      realizedPnl = 0;
-      clearRulerPoints();
-      hideTargetCursorOverlay();
-      liveTradePill.style.display = "none";
+      fullCandles = []; fullEma9 = []; fullEma21 = []; fullEma200 = [];
+      fullVol = []; fullVolSma = []; fullRsi14 = []; fullRsiSma = [];
+      currentIndex = 0; position = null; realizedPnl = 0;
+      clearRulerPoints(); hideTargetCursorOverlay(); liveTradePill.style.display = "none";
 
-      candleSeries.setData([]);
-      updateTradeMarker();
-      ema9Series.setData([]);
-      ema21Series.setData([]);
-      ema200Series.setData([]);
-      volSeries.setData([]);
-      volSmaSeries.setData([]);
-      rsiSeries.setData([]);
-      rsiSmaSeries.setData([]);
+      candleSeries.setData([]); updateTradeMarker();
+      ema9Series.setData([]); ema21Series.setData([]); ema200Series.setData([]);
+      volSeries.setData([]); volSmaSeries.setData([]); rsiSeries.setData([]); rsiSmaSeries.setData([]);
       scheduleVolumeProfileDraw();
 
       const tracker = document.getElementById("tradeTracker");
-      tracker.style.display = "none";
-      tracker.className = "trade-tracker";
-      tracker.innerHTML = "";
+      tracker.style.display = "none"; tracker.className = "trade-tracker"; tracker.innerHTML = "";
 
       document.getElementById("hudSymbol").textContent = `${displaySymbol} · ${activeInterval.toUpperCase()} · NSE`;
       document.getElementById("hudOhlc").textContent = "O— H— L— C—";
@@ -1651,21 +1437,20 @@
       document.getElementById("pnlDisplay").innerHTML = 'Pos: <b>Flat</b> | P&amp;L: <span class="pos">0.00</span>';
     }
 
+    function buildIndicators(candles) {
+      const ema9 = calculateEMA(candles, 9);
+      const ema21 = calculateEMA(candles, 21);
+      const ema200 = calculateEMA(candles, 200);
+      const vol = candles.map(c => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(255,255,255,0.45)" : "rgba(139,148,158,0.35)" }));
+      const volSma = calculateSMA(vol, 20);
+      const rsi14 = calculateRSI(candles, 14);
+      const rsiSma = calculateSMA(rsi14, 14);
+      return { ema9, ema21, ema200, vol, volSma, rsi14, rsiSma };
+    }
+
     function applyCandlesToChart(candles, resolvedTicker, statusNote, { preserveSavedState = true, syncFromSharedCutoff = false } = {}) {
       fullCandles = candles;
-      fullEma9 = calculateEMA(fullCandles, 9);
-      fullEma21 = calculateEMA(fullCandles, 21);
-      fullEma200 = calculateEMA(fullCandles, 200);
-
-      fullVol = fullCandles.map(c => ({
-        time: c.time,
-        value: c.volume,
-        color: c.close >= c.open ? "rgba(255,255,255,0.45)" : "rgba(139,148,158,0.35)",
-      }));
-      fullVolSma = calculateSMA(fullVol, 20);
-
-      fullRsi14 = calculateRSI(fullCandles, 14);
-      fullRsiSma = calculateSMA(fullRsi14, 14);
+      ({ ema9: fullEma9, ema21: fullEma21, ema200: fullEma200, vol: fullVol, volSma: fullVolSma, rsi14: fullRsi14, rsiSma: fullRsiSma } = buildIndicators(fullCandles));
 
       const saved = preserveSavedState ? findSavedReplayState(resolvedTicker, activeInterval) : null;
       const sharedCutoff = preserveSavedState ? findSharedCutoffForTicker(resolvedTicker) : null;
@@ -1674,101 +1459,117 @@
       if (saved && fullCandles.length) {
         position = cloneReplayPosition(saved.position);
         realizedPnl = Number(saved.realizedPnl) || 0;
-
-        let targetIdx = Number(saved.currentIndex) || fullCandles.length;
-        const effectiveCutoff = syncFromSharedCutoff
-          ? (sharedCutoff || saved.cutoffTime)
-          : (saved.cutoffTime || sharedCutoff);
-        if (effectiveCutoff) {
-          targetIdx = findIndexForCutoff(fullCandles, effectiveCutoff);
-        }
+        const effectiveCutoff = syncFromSharedCutoff ? (sharedCutoff || saved.cutoffTime) : (saved.cutoffTime || sharedCutoff);
+        const targetIdx = effectiveCutoff ? findIndexForCutoff(fullCandles, effectiveCutoff) : (Number(saved.currentIndex) || fullCandles.length);
         sliceToIndex(Math.max(1, Math.min(targetIdx, fullCandles.length)));
-        if (syncFromSharedCutoff && sharedCutoff) {
-          focusChartAroundCutoff();
-        } else if (saved.visibleRange) {
-          priceChart.timeScale().setVisibleLogicalRange(saved.visibleRange);
-        } else {
-          priceChart.timeScale().fitContent();
-        }
+        if (syncFromSharedCutoff && sharedCutoff) focusChartAroundCutoff();
+        else if (saved.visibleRange) priceChart.timeScale().setVisibleLogicalRange(saved.visibleRange);
+        else priceChart.timeScale().fitContent();
         scheduleVolumeProfileDraw();
       } else if (sharedCutoff && fullCandles.length) {
-        position = null;
-        realizedPnl = 0;
-        const targetIdx = findIndexForCutoff(fullCandles, sharedCutoff);
-        sliceToIndex(Math.max(1, Math.min(targetIdx, fullCandles.length)));
+        position = null; realizedPnl = 0;
+        sliceToIndex(Math.max(1, Math.min(findIndexForCutoff(fullCandles, sharedCutoff), fullCandles.length)));
         focusChartAroundCutoff();
         saveCurrentReplayState();
       } else {
-        position = null;
-        realizedPnl = 0;
+        position = null; realizedPnl = 0;
         resetFullChart();
       }
 
       updateClearCsvButtonVisibility();
       document.getElementById("status").textContent = statusNote;
+      if (isSplitScreen) loadRightPaneData({ syncFromSharedCutoff: true });
+    }
+
+    async function fetchCandlesForTickerAndTf(resolvedTicker, tf) {
+      const csvMatch = findSessionCsvCandles(resolvedTicker, tf, { allowResample: true });
+      if (csvMatch?.candles?.length) return csvMatch.candles;
+      const symbol = normalizeSymbol(resolvedTicker);
+      const fetchInterval = tf === "4h" ? "1h" : tf;
+      const range = getRangeForInterval(fetchInterval);
+      const res = await fetch(`${WORKER_URL}/?symbol=${encodeURIComponent(symbol)}&interval=${fetchInterval}&range=${range}`);
+      const data = await res.json();
+      if (data.error || !data.candles?.length) throw new Error(data.error || "No candle data found");
+      return tf === "4h" ? resampleTo4H(data.candles) : data.candles;
+    }
+
+    function sliceRightToIndex(idx) {
+      if (!rightCandles.length) return;
+      rightIndex = Math.max(1, Math.min(idx, rightCandles.length));
+      const visible = rightCandles.slice(0, rightIndex);
+      const cutoffTime = visible[visible.length - 1]?.time || 0;
+      rightCandleSeries.setData(visible);
+      rightEma9Series.setData(rightEma9.filter(d => d.time <= cutoffTime));
+      rightEma21Series.setData(rightEma21.filter(d => d.time <= cutoffTime));
+      rightEma200Series.setData(rightEma200.filter(d => d.time <= cutoffTime));
+      rightVolSeries.setData(rightVol.filter(d => d.time <= cutoffTime));
+      rightVolSmaSeries.setData(rightVolSma.filter(d => d.time <= cutoffTime));
+      rightRsiSeries.setData(rightRsi14.filter(d => d.time <= cutoffTime));
+      rightRsiSmaSeries.setData(rightRsiSma.filter(d => d.time <= cutoffTime));
+      updateTradeMarker();
+      updateStatusBar();
+      scheduleVolumeProfileDraw();
+    }
+
+    function syncRightPaneToCutoff(cutoffTime) {
+      if (!isSplitScreen || !rightCandles.length || !Number.isFinite(cutoffTime)) return;
+      const targetIdx = findIndexForCutoff(rightCandles, cutoffTime);
+      sliceRightToIndex(targetIdx);
+      focusRightAroundCutoff();
+    }
+
+    async function loadRightPaneData({ syncFromSharedCutoff = true } = {}) {
+      if (!isSplitScreen) return;
+      document.getElementById("hudSymbolRight").textContent = `${currentTickerCode} · ${rightInterval.toUpperCase()} · NSE`;
+      try {
+        const candles = await fetchCandlesForTickerAndTf(currentTickerCode, rightInterval);
+        rightCandles = candles;
+        ({ ema9: rightEma9, ema21: rightEma21, ema200: rightEma200, vol: rightVol, volSma: rightVolSma, rsi14: rightRsi14, rsiSma: rightRsiSma } = buildIndicators(rightCandles));
+        const sharedCutoff = syncFromSharedCutoff ? findSharedCutoffForTicker(currentTickerCode) : null;
+        const leftCandle = fullCandles[Math.min(Math.max(0, currentIndex - 1), Math.max(0, fullCandles.length - 1))];
+        const targetCutoff = sharedCutoff || leftCandle?.time || rightCandles[rightCandles.length - 1]?.time;
+        sliceRightToIndex(targetCutoff ? findIndexForCutoff(rightCandles, targetCutoff) : rightCandles.length);
+        focusRightAroundCutoff();
+      } catch (err) {
+        document.getElementById("hudOhlcRight").textContent = `Err: ${err.message}`;
+      }
     }
 
     async function loadChartData({ preserveSavedState = true, syncFromSharedCutoff = false } = {}) {
-      if (preserveSavedState) {
-        saveCurrentReplayState();
-      }
+      if (preserveSavedState) saveCurrentReplayState();
       pauseReplay();
       toggleTargetCursorMode(false);
       toggleRulerMode(false);
       const inputEl = document.getElementById("symbolInput");
-      const rawInput = inputEl.value.trim().toUpperCase() || "ADANIENSOL";
-      const resolvedTicker = resolveTickerCode(rawInput);
+      const resolvedTicker = resolveTickerCode(inputEl.value.trim().toUpperCase() || "ADANIENSOL");
       currentTickerCode = resolvedTicker;
       inputEl.value = resolvedTicker;
-
-      const symbol = normalizeSymbol(resolvedTicker);
-      const statusEl = document.getElementById("status");
-
-      renderWatchlist(resolvedTicker);
       updateClearCsvButtonVisibility();
 
       const csvMatch = findSessionCsvCandles(resolvedTicker, activeInterval, { allowResample: true });
       if (csvMatch?.candles?.length) {
         clearChartState(resolvedTicker);
-        applyCandlesToChart(
-          csvMatch.candles,
-          resolvedTicker,
-          `Loaded ${csvMatch.candles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${csvMatch.sourceLabel}`,
-          { preserveSavedState, syncFromSharedCutoff }
-        );
+        applyCandlesToChart(csvMatch.candles, resolvedTicker, `Loaded ${csvMatch.candles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${csvMatch.sourceLabel}`, { preserveSavedState, syncFromSharedCutoff });
         return;
       }
 
-      const fetchInterval = activeInterval === "4h" ? "1h" : activeInterval;
-      const range = getRangeForInterval(fetchInterval);
-      statusEl.textContent = `Loading ${symbol} (${activeInterval.toUpperCase()}) online...`;
-
+      document.getElementById("status").textContent = `Loading ${normalizeSymbol(resolvedTicker)} (${activeInterval.toUpperCase()}) online...`;
       clearChartState(resolvedTicker);
 
       try {
-        const res = await fetch(`${WORKER_URL}/?symbol=${encodeURIComponent(symbol)}&interval=${fetchInterval}&range=${range}`);
-        const data = await res.json();
-        if (data.error || !data.candles?.length) throw new Error(data.error || "No candle data found");
-
-        const candles = activeInterval === "4h" ? resampleTo4H(data.candles) : data.candles;
+        const candles = await fetchCandlesForTickerAndTf(resolvedTicker, activeInterval);
         const spanNote = (activeInterval === "1h" || activeInterval === "4h") ? " (max ~2y on Yahoo)" : "";
-        applyCandlesToChart(
-          candles,
-          resolvedTicker,
-          `Loaded ${candles.length} bars for ${data.symbol}${spanNote}`,
-          { preserveSavedState, syncFromSharedCutoff }
-        );
+        applyCandlesToChart(candles, resolvedTicker, `Loaded ${candles.length} bars for ${normalizeSymbol(resolvedTicker)}${spanNote}`, { preserveSavedState, syncFromSharedCutoff });
       } catch (err) {
         clearChartState(resolvedTicker);
         updateClearCsvButtonVisibility();
-        statusEl.textContent = `Error: ${err.message}`;
+        document.getElementById("status").textContent = `Error: ${err.message}`;
       }
     }
 
     function sliceToIndex(idx) {
       pauseReplay();
       currentIndex = Math.max(1, Math.min(idx, fullCandles.length));
-
       const visibleCandles = fullCandles.slice(0, currentIndex);
       const cutoffTime = visibleCandles[visibleCandles.length - 1]?.time || 0;
 
@@ -1781,9 +1582,7 @@
       rsiSeries.setData(fullRsi14.filter(d => d.time <= cutoffTime));
       rsiSmaSeries.setData(fullRsiSma.filter(d => d.time <= cutoffTime));
 
-      if (position && position.entryTime > cutoffTime) {
-        position = null;
-      }
+      if (position && position.entryTime > cutoffTime) position = null;
       updateTradeMarker();
       updateStatusBar();
       scheduleVolumeProfileDraw();
@@ -1796,60 +1595,59 @@
       const localDate = new Date(val);
       const targetUnix = Math.floor(localDate.getTime() / 1000) + (localDate.getTimezoneOffset() * -60) + 19800;
       const idx = fullCandles.findIndex(c => c.time >= targetUnix);
-      const resolvedIdx = idx >= 0 ? idx + 1 : fullCandles.length;
-      sliceToIndex(resolvedIdx);
+      sliceToIndex(idx >= 0 ? idx + 1 : fullCandles.length);
       const landedCandle = fullCandles[currentIndex - 1];
-      setSharedCutoffForTicker(currentTickerCode, landedCandle ? landedCandle.time : targetUnix);
+      const cutTime = landedCandle ? landedCandle.time : targetUnix;
+      setSharedCutoffForTicker(currentTickerCode, cutTime);
+      syncRightPaneToCutoff(cutTime);
       focusChartAroundCutoff();
       saveCurrentReplayState();
     }
 
+    function checkSlTargetExit(candle) {
+      if (!position || !candle) return false;
+      if (position.side === "LONG") {
+        if (position.stopLoss !== null && candle.low <= position.stopLoss) { pauseReplay(); closePaperPosition(position.stopLoss); return true; }
+        if (position.target !== null && candle.high >= position.target) { pauseReplay(); closePaperPosition(position.target); return true; }
+      } else {
+        if (position.stopLoss !== null && candle.high >= position.stopLoss) { pauseReplay(); closePaperPosition(position.stopLoss); return true; }
+        if (position.target !== null && candle.low <= position.target) { pauseReplay(); closePaperPosition(position.target); return true; }
+      }
+      return false;
+    }
+
     function stepForward() {
-      if (currentIndex >= fullCandles.length) {
-        pauseReplay();
-        return;
-      }
-      const nextCandle = fullCandles[currentIndex];
-      candleSeries.update(nextCandle);
-
-      const syncPoint = (series, arr) => {
-        const pt = arr.find(d => d.time === nextCandle.time);
-        if (pt) series.update(pt);
-      };
-      syncPoint(ema9Series, fullEma9);
-      syncPoint(ema21Series, fullEma21);
-      syncPoint(ema200Series, fullEma200);
-      syncPoint(volSeries, fullVol);
-      syncPoint(volSmaSeries, fullVolSma);
-      syncPoint(rsiSeries, fullRsi14);
-      syncPoint(rsiSmaSeries, fullRsiSma);
-
-      currentIndex++;
-      if (position) {
-        if (position.side === "LONG") {
-          if (position.stopLoss !== null && nextCandle.low <= position.stopLoss) {
-            pauseReplay();
-            closePaperPosition(position.stopLoss);
-            return;
-          }
-          if (position.target !== null && nextCandle.high >= position.target) {
-            pauseReplay();
-            closePaperPosition(position.target);
-            return;
-          }
-        } else {
-          if (position.stopLoss !== null && nextCandle.high >= position.stopLoss) {
-            pauseReplay();
-            closePaperPosition(position.stopLoss);
-            return;
-          }
-          if (position.target !== null && nextCandle.low <= position.target) {
-            pauseReplay();
-            closePaperPosition(position.target);
-            return;
-          }
+      const driveRight = isSplitScreen && activePaneSide === "right" && rightCandles.length;
+      if (driveRight) {
+        if (rightIndex >= rightCandles.length) { pauseReplay(); return; }
+        const nextCandle = rightCandles[rightIndex];
+        rightCandleSeries.update(nextCandle);
+        const syncPt = (s, arr) => { const pt = arr.find(d => d.time === nextCandle.time); if (pt) s.update(pt); };
+        syncPt(rightEma9Series, rightEma9); syncPt(rightEma21Series, rightEma21); syncPt(rightEma200Series, rightEma200);
+        syncPt(rightVolSeries, rightVol); syncPt(rightVolSmaSeries, rightVolSma);
+        syncPt(rightRsiSeries, rightRsi14); syncPt(rightRsiSmaSeries, rightRsiSma);
+        rightIndex++;
+        setSharedCutoffForTicker(currentTickerCode, nextCandle.time);
+        const leftTargetIdx = findIndexForCutoff(fullCandles, nextCandle.time);
+        if (leftTargetIdx > currentIndex) sliceToIndex(leftTargetIdx);
+        if (checkSlTargetExit(nextCandle)) return;
+      } else {
+        if (currentIndex >= fullCandles.length) { pauseReplay(); return; }
+        const nextCandle = fullCandles[currentIndex];
+        candleSeries.update(nextCandle);
+        const syncPt = (s, arr) => { const pt = arr.find(d => d.time === nextCandle.time); if (pt) s.update(pt); };
+        syncPt(ema9Series, fullEma9); syncPt(ema21Series, fullEma21); syncPt(ema200Series, fullEma200);
+        syncPt(volSeries, fullVol); syncPt(volSmaSeries, fullVolSma);
+        syncPt(rsiSeries, fullRsi14); syncPt(rsiSmaSeries, fullRsiSma);
+        currentIndex++;
+        setSharedCutoffForTicker(currentTickerCode, nextCandle.time);
+        if (isSplitScreen && rightCandles.length) {
+          const rightTargetIdx = findIndexForCutoff(rightCandles, nextCandle.time);
+          if (rightTargetIdx > rightIndex) sliceRightToIndex(rightTargetIdx);
         }
+        if (checkSlTargetExit(nextCandle)) return;
       }
+
       updateStatusBar();
       saveCurrentReplayState();
       scheduleVolumeProfileDraw();
@@ -1857,26 +1655,38 @@
 
     function stepBackward() {
       pauseReplay();
-      if (currentIndex <= 1 || !fullCandles.length) return;
-      sliceToIndex(currentIndex - 1);
+      if (isSplitScreen && activePaneSide === "right" && rightCandles.length) {
+        if (rightIndex <= 1) return;
+        sliceRightToIndex(rightIndex - 1);
+        const c = rightCandles[rightIndex - 1];
+        if (c) {
+          setSharedCutoffForTicker(currentTickerCode, c.time);
+          const leftIdx = findIndexForCutoff(fullCandles, c.time);
+          if (leftIdx < currentIndex) sliceToIndex(leftIdx);
+        }
+      } else {
+        if (currentIndex <= 1 || !fullCandles.length) return;
+        sliceToIndex(currentIndex - 1);
+        const c = fullCandles[currentIndex - 1];
+        if (c && isSplitScreen && rightCandles.length) {
+          setSharedCutoffForTicker(currentTickerCode, c.time);
+          const rIdx = findIndexForCutoff(rightCandles, c.time);
+          if (rIdx < rightIndex) sliceRightToIndex(rIdx);
+        }
+      }
       saveCurrentReplayState();
     }
 
     function togglePlay() {
-      if (playTimer) {
-        pauseReplay();
-      } else {
+      if (playTimer) pauseReplay();
+      else {
         const speed = Number(document.getElementById("speedSelect").value);
         document.getElementById("playBtn").textContent = "⏸ Pause";
         playTimer = setInterval(stepForward, speed);
       }
     }
 
-    function pauseReplay() {
-      clearInterval(playTimer);
-      playTimer = null;
-      document.getElementById("playBtn").textContent = "▶ Play";
-    }
+    function pauseReplay() { clearInterval(playTimer); playTimer = null; document.getElementById("playBtn").textContent = "▶ Play"; }
 
     function resetFullChart() {
       if (!fullCandles.length) return;
@@ -1884,22 +1694,29 @@
       clearSharedCutoffForTicker(currentTickerCode);
       sliceToIndex(fullCandles.length);
       priceChart.timeScale().fitContent();
+      if (isSplitScreen && rightCandles.length) {
+        sliceRightToIndex(rightCandles.length);
+        rightPriceChart.timeScale().fitContent();
+      }
       scheduleVolumeProfileDraw();
     }
 
     function toggleCutMode(forceState) {
       isCutMode = forceState !== undefined ? forceState : !isCutMode;
-      if (isCutMode) {
-        if (isTargetCursorMode) toggleTargetCursorMode(false);
-        if (isRulerMode) toggleRulerMode(false);
-      }
-      const btn = document.getElementById("cutModeBtn");
-      btn.classList.toggle("active", isCutMode);
+      if (isCutMode) { if (isTargetCursorMode) toggleTargetCursorMode(false); if (isRulerMode) toggleRulerMode(false); }
+      document.getElementById("cutModeBtn").classList.toggle("active", isCutMode);
       priceContainer.style.cursor = isCutMode ? "crosshair" : "default";
     }
 
+    function getActiveTradeCandle() {
+      if (isSplitScreen && activePaneSide === "right" && rightCandles.length && rightIndex > 0) {
+        return rightCandles[rightIndex - 1];
+      }
+      return fullCandles[currentIndex - 1];
+    }
+
     function placePaperTrade(side) {
-      const c = fullCandles[currentIndex - 1];
+      const c = getActiveTradeCandle();
       if (!c) return;
       const qty = Math.max(1, Number(document.getElementById("qtyInput").value) || 1);
       const rawSl = document.getElementById("slInput").value.trim();
@@ -1908,50 +1725,27 @@
       const target = rawTarget !== "" && Number(rawTarget) > 0 ? Number(rawTarget) : null;
 
       if (side === "LONG") {
-        if (stopLoss !== null && stopLoss >= c.close) {
-          alert(`Stop Loss must be below entry (${c.close.toFixed(2)}) for a LONG trade.`);
-          return;
-        }
-        if (target !== null && target <= c.close) {
-          alert(`Target must be above entry (${c.close.toFixed(2)}) for a LONG trade.`);
-          return;
-        }
+        if (stopLoss !== null && stopLoss >= c.close) { alert(`Stop Loss must be below entry (${c.close.toFixed(2)}) for a LONG trade.`); return; }
+        if (target !== null && target <= c.close) { alert(`Target must be above entry (${c.close.toFixed(2)}) for a LONG trade.`); return; }
       } else {
-        if (stopLoss !== null && stopLoss <= c.close) {
-          alert(`Stop Loss must be above entry (${c.close.toFixed(2)}) for a SHORT trade.`);
-          return;
-        }
-        if (target !== null && target >= c.close) {
-          alert(`Target must be below entry (${c.close.toFixed(2)}) for a SHORT trade.`);
-          return;
-        }
+        if (stopLoss !== null && stopLoss <= c.close) { alert(`Stop Loss must be above entry (${c.close.toFixed(2)}) for a SHORT trade.`); return; }
+        if (target !== null && target >= c.close) { alert(`Target must be below entry (${c.close.toFixed(2)}) for a SHORT trade.`); return; }
       }
 
       if (position && position.side !== side) closePaperPosition();
+      const tfLabel = (isSplitScreen && activePaneSide === "right" ? rightInterval : activeInterval).toUpperCase();
       if (!position) {
         position = {
           cycleId: `cyc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          side,
-          qty,
-          entry: c.close,
-          stopLoss,
-          target,
-          entryTime: c.time,
-          entryIndex: currentIndex - 1,
-          symbol: currentTickerCode,
-          timeframe: activeInterval.toUpperCase(),
+          side, qty, entry: c.close, stopLoss, target,
+          entryTime: c.time, entryIndex: currentIndex - 1,
+          symbol: currentTickerCode, timeframe: tfLabel,
           entries: [{ time: c.time, price: c.close, qty }],
         };
       } else {
         const totalQty = position.qty + qty;
         position.entry = ((position.entry * position.qty) + (c.close * qty)) / totalQty;
         position.qty = totalQty;
-        if (!position.cycleId) {
-          position.cycleId = `cyc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        }
-        if (!Array.isArray(position.entries)) {
-          position.entries = [{ time: position.entryTime, price: position.entry, qty: totalQty - qty }];
-        }
         position.entries.push({ time: c.time, price: c.close, qty });
         if (stopLoss !== null) position.stopLoss = stopLoss;
         if (target !== null) position.target = target;
@@ -1963,23 +1757,17 @@
     }
 
     function partialExitPosition(overrideExitPrice = null) {
-      const c = fullCandles[currentIndex - 1];
+      const c = getActiveTradeCandle();
       if (!position || !c) return;
       const rawExitQty = document.getElementById("exitQtyInput")?.value.trim();
       const requestedQty = rawExitQty ? Math.floor(Number(rawExitQty)) : position.qty;
-      if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
-        alert("Enter a valid positive Exit Qty.");
-        return;
-      }
-      if (requestedQty >= position.qty) {
-        closePaperPosition(overrideExitPrice);
-        return;
-      }
+      if (!Number.isFinite(requestedQty) || requestedQty <= 0) { alert("Enter a valid positive Exit Qty."); return; }
+      if (requestedQty >= position.qty) { closePaperPosition(overrideExitPrice); return; }
 
       const exitPrice = overrideExitPrice !== null ? Number(overrideExitPrice) : c.close;
-      const diffPerShare = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
-      const pnlAmount = Number((diffPerShare * requestedQty).toFixed(2));
-      const pnlPct = Number((((diffPerShare / position.entry) * 100) || 0).toFixed(2));
+      const diff = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
+      const pnlAmount = Number((diff * requestedQty).toFixed(2));
+      const pnlPct = Number((((diff / position.entry) * 100) || 0).toFixed(2));
       const elapsedSec = Math.max(0, c.time - position.entryTime);
 
       realizedPnl += pnlAmount;
@@ -1990,39 +1778,29 @@
         cycleId: position.cycleId || null,
         symbol: position.symbol || currentTickerCode,
         timeframe: position.timeframe || activeInterval.toUpperCase(),
-        side: position.side,
-        qty: requestedQty,
-        entryPrice: Number(position.entry.toFixed(2)),
-        exitPrice: Number(exitPrice.toFixed(2)),
-        pnlAmount,
-        pnlPct,
-        duration: formatDuration(elapsedSec),
+        side: position.side, qty: requestedQty,
+        entryPrice: Number(position.entry.toFixed(2)), exitPrice: Number(exitPrice.toFixed(2)),
+        pnlAmount, pnlPct, duration: formatDuration(elapsedSec),
         durationDays: Number((elapsedSec / 86400).toFixed(4)),
-        entryTime: formatBarTime(position.entryTime),
-        exitTime: formatBarTime(c.time),
+        entryTime: formatBarTime(position.entryTime), exitTime: formatBarTime(c.time),
         closedAt: new Date().toISOString(),
       });
-
       saveJournalToStorage();
       document.getElementById("exitQtyInput").value = "";
       updateTradeMarker();
       updateStatusBar();
       saveCurrentReplayState();
-      if (!document.getElementById("journalView").classList.contains("hidden")) {
-        renderJournalDashboard();
-      }
+      if (!document.getElementById("journalView").classList.contains("hidden")) renderJournalDashboard();
     }
 
     function closePaperPosition(overrideExitPrice = null) {
-      const c = fullCandles[currentIndex - 1];
+      const c = getActiveTradeCandle();
       if (!position || !c) return;
       const exitPrice = overrideExitPrice !== null ? Number(overrideExitPrice) : c.close;
-      const diffPerShare = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
-      const pnlAmount = Number((diffPerShare * position.qty).toFixed(2));
-      const pnlPct = Number((((diffPerShare / position.entry) * 100) || 0).toFixed(2));
+      const diff = position.side === "LONG" ? (exitPrice - position.entry) : (position.entry - exitPrice);
+      const pnlAmount = Number((diff * position.qty).toFixed(2));
+      const pnlPct = Number((((diff / position.entry) * 100) || 0).toFixed(2));
       const elapsedSec = Math.max(0, c.time - position.entryTime);
-      const durationText = formatDuration(elapsedSec);
-      const durationDays = Number((elapsedSec / 86400).toFixed(4));
 
       realizedPnl += pnlAmount;
 
@@ -2031,28 +1809,20 @@
         cycleId: position.cycleId || null,
         symbol: position.symbol || currentTickerCode,
         timeframe: position.timeframe || activeInterval.toUpperCase(),
-        side: position.side,
-        qty: position.qty,
-        entryPrice: Number(position.entry.toFixed(2)),
-        exitPrice: Number(exitPrice.toFixed(2)),
-        pnlAmount,
-        pnlPct,
-        duration: durationText,
-        durationDays,
-        entryTime: formatBarTime(position.entryTime),
-        exitTime: formatBarTime(c.time),
+        side: position.side, qty: position.qty,
+        entryPrice: Number(position.entry.toFixed(2)), exitPrice: Number(exitPrice.toFixed(2)),
+        pnlAmount, pnlPct, duration: formatDuration(elapsedSec),
+        durationDays: Number((elapsedSec / 86400).toFixed(4)),
+        entryTime: formatBarTime(position.entryTime), exitTime: formatBarTime(c.time),
         closedAt: new Date().toISOString(),
       });
-
       saveJournalToStorage();
       position = null;
       document.getElementById("exitQtyInput").value = "";
       updateTradeMarker();
       updateStatusBar();
       saveCurrentReplayState();
-      if (!document.getElementById("journalView").classList.contains("hidden")) {
-        renderJournalDashboard();
-      }
+      if (!document.getElementById("journalView").classList.contains("hidden")) renderJournalDashboard();
     }
 
     function resetJournalFilters() {
@@ -2067,75 +1837,32 @@
 
     function parseTradeTimestampMs(ts) {
       if (!ts || ts === "—") return NaN;
-      const iso = String(ts).trim().replace(" ", "T");
-      const ms = Date.parse(iso.endsWith("Z") ? iso : `${iso}Z`);
+      const ms = Date.parse(String(ts).trim().replace(" ", "T") + "Z");
       return Number.isFinite(ms) ? ms : NaN;
     }
 
     function buildTradeCycles(trades) {
-      const map = new Map();
-      const order = [];
-
+      const map = new Map(), order = [];
       for (const t of trades) {
-        const key = t.cycleId
-          ? String(t.cycleId)
-          : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`;
+        const key = t.cycleId ? String(t.cycleId) : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`;
         if (!map.has(key)) {
-          const cycle = {
-            cycleId: key,
-            symbol: t.symbol || "",
-            timeframe: String(t.timeframe || "").toUpperCase(),
-            side: t.side || "LONG",
-            entryTime: t.entryTime || "—",
-            entryMs: parseTradeTimestampMs(t.entryTime),
-            exitTime: t.exitTime || "—",
-            maxExitMs: parseTradeTimestampMs(t.exitTime),
-            totalQty: 0,
-            totalCapital: 0,
-            weightedExitSum: 0,
-            pnlAmount: 0,
-            subRows: [],
-          };
-          map.set(key, cycle);
-          order.push(cycle);
+          const cycle = { cycleId: key, symbol: t.symbol || "", timeframe: String(t.timeframe || "").toUpperCase(), side: t.side || "LONG", entryTime: t.entryTime || "—", entryMs: parseTradeTimestampMs(t.entryTime), exitTime: t.exitTime || "—", maxExitMs: parseTradeTimestampMs(t.exitTime), totalQty: 0, totalCapital: 0, weightedExitSum: 0, pnlAmount: 0, subRows: [] };
+          map.set(key, cycle); order.push(cycle);
         }
-
         const c = map.get(key);
-        const qty = Number(t.qty || 0);
-        const entry = Number(t.entryPrice || 0);
-        const exit = Number(t.exitPrice || 0);
-        const pnl = Number(t.pnlAmount || 0);
+        const qty = Number(t.qty || 0), entry = Number(t.entryPrice || 0), exit = Number(t.exitPrice || 0), pnl = Number(t.pnlAmount || 0);
         const exitMs = parseTradeTimestampMs(t.exitTime);
-
-        c.totalQty += qty;
-        c.totalCapital += qty * entry;
-        c.weightedExitSum += qty * exit;
-        c.pnlAmount += pnl;
-        if (Number.isFinite(exitMs) && (!Number.isFinite(c.maxExitMs) || exitMs >= c.maxExitMs)) {
-          c.maxExitMs = exitMs;
-          c.exitTime = t.exitTime || c.exitTime;
-        }
+        c.totalQty += qty; c.totalCapital += qty * entry; c.weightedExitSum += qty * exit; c.pnlAmount += pnl;
+        if (Number.isFinite(exitMs) && (!Number.isFinite(c.maxExitMs) || exitMs >= c.maxExitMs)) { c.maxExitMs = exitMs; c.exitTime = t.exitTime || c.exitTime; }
         c.subRows.push(t);
       }
-
       return order.map((c, idx) => {
         const avgEntry = c.totalQty > 0 ? c.totalCapital / c.totalQty : 0;
         const avgExit = c.totalQty > 0 ? c.weightedExitSum / c.totalQty : 0;
         const netPnlPct = c.totalCapital > 0 ? (c.pnlAmount / c.totalCapital) * 100 : 0;
         const fallbackDays = c.subRows.reduce((maxD, r) => Math.max(maxD, parseDurationDays(r)), 1 / 24);
-        const spanDays = (Number.isFinite(c.entryMs) && Number.isFinite(c.maxExitMs) && c.maxExitMs >= c.entryMs)
-          ? Math.max(1 / 24, (c.maxExitMs - c.entryMs) / 86400000)
-          : fallbackDays;
-
-        return {
-          ...c,
-          cycleNumber: idx + 1,
-          avgEntry,
-          avgExit,
-          netPnlPct,
-          spanDays,
-          spanLabel: formatDuration(spanDays * 86400),
-        };
+        const spanDays = (Number.isFinite(c.entryMs) && Number.isFinite(c.maxExitMs) && c.maxExitMs >= c.entryMs) ? Math.max(1 / 24, (c.maxExitMs - c.entryMs) / 86400000) : fallbackDays;
+        return { ...c, cycleNumber: idx + 1, avgEntry, avgExit, netPnlPct, spanDays, spanLabel: formatDuration(spanDays * 86400) };
       });
     }
 
@@ -2146,14 +1873,12 @@
       const symFilter = (document.getElementById("filterSymbolInput")?.value || "").trim().toUpperCase();
       const fromDate = document.getElementById("filterFromDate")?.value || "";
       const toDate = document.getElementById("filterToDate")?.value || "";
-
       return buildTradeCycles(tradeJournal).filter(c => {
         if (sideFilter !== "ALL" && c.side !== sideFilter) return false;
         if (tfFilter !== "ALL" && c.timeframe !== tfFilter) return false;
         if (outcomeFilter === "WIN" && c.pnlAmount <= 0) return false;
         if (outcomeFilter === "LOSS" && c.pnlAmount >= 0) return false;
         if (symFilter && !c.symbol.toUpperCase().includes(symFilter)) return false;
-
         const exitDay = String(c.exitTime || "").slice(0, 10);
         if (fromDate && exitDay && exitDay < fromDate) return false;
         if (toDate && exitDay && exitDay > toDate) return false;
@@ -2161,272 +1886,92 @@
       });
     }
 
-    function toggleCycleExpand(cycleId) {
-      if (expandedCycles.has(cycleId)) expandedCycles.delete(cycleId);
-      else expandedCycles.add(cycleId);
-      renderJournalDashboard();
-    }
-
-    function toggleAllCycles(expand) {
-      const cycles = getFilteredJournalCycles();
-      expandedCycles = expand ? new Set(cycles.map(c => c.cycleId)) : new Set();
-      renderJournalDashboard();
-    }
+    function toggleCycleExpand(cycleId) { if (expandedCycles.has(cycleId)) expandedCycles.delete(cycleId); else expandedCycles.add(cycleId); renderJournalDashboard(); }
+    function toggleAllCycles(expand) { expandedCycles = expand ? new Set(getFilteredJournalCycles().map(c => c.cycleId)) : new Set(); renderJournalDashboard(); }
 
     function computeCycleMetrics(cycles) {
       const totalAmt = cycles.reduce((sum, c) => sum + c.pnlAmount, 0);
       const totalCapital = cycles.reduce((sum, c) => sum + c.totalCapital, 0);
       const sumCyclePct = cycles.reduce((sum, c) => sum + c.netPnlPct, 0);
       const totalCycleDays = cycles.reduce((sum, c) => sum + c.spanDays, 0);
-
-      const weightedReturnPct = totalCapital > 0 ? (totalAmt / totalCapital) * 100 : 0;
-      const estMonthlyPct = totalCycleDays > 0 ? (sumCyclePct / totalCycleDays) * 30 : 0;
-      const estMonthlyAmt = totalCycleDays > 0 ? (totalAmt / totalCycleDays) * 30 : 0;
-
-      return {
-        totalAmt,
-        totalCapital,
-        sumCyclePct,
-        weightedReturnPct,
-        totalCycleDays,
-        estMonthlyPct,
-        estMonthlyAmt,
-      };
+      return { totalAmt, totalCapital, sumCyclePct, weightedReturnPct: totalCapital > 0 ? (totalAmt / totalCapital) * 100 : 0, totalCycleDays, estMonthlyPct: totalCycleDays > 0 ? (sumCyclePct / totalCycleDays) * 30 : 0, estMonthlyAmt: totalCycleDays > 0 ? (totalAmt / totalCycleDays) * 30 : 0 };
     }
 
     function renderOverallTradeSummary(cycles) {
       const summaryEl = document.getElementById("overallTradeSummary");
       const rowCount = cycles.reduce((sum, c) => sum + c.subRows.length, 0);
-      if (!cycles.length) {
-        summaryEl.innerHTML = `
-          <div class="summary-title">Overall Trade Summary</div>
-          <div class="summary-line">No closed cycles to summarize yet. Net cycle %, holding days, and estimated monthly profit will appear here once trades are closed.</div>
-        `;
-        return;
-      }
-
+      if (!cycles.length) { summaryEl.innerHTML = `<div class="summary-title">Overall Trade Summary</div><div class="summary-line">No closed cycles to summarize yet.</div>`; return; }
       const m = computeCycleMetrics(cycles);
       const dailyCyclePace = m.totalCycleDays > 0 ? m.sumCyclePct / m.totalCycleDays : 0;
-
       const netClass = m.totalAmt >= 0 ? "pos" : "neg";
       const mClass = m.estMonthlyPct >= 0 ? "pos" : "neg";
-      const nSign = m.totalAmt >= 0 ? "+" : "";
-      const cSign = m.sumCyclePct >= 0 ? "+" : "";
-      const dSign = dailyCyclePace >= 0 ? "+" : "";
-      const mSign = m.estMonthlyPct >= 0 ? "+" : "";
-      const mAmtSign = m.estMonthlyAmt >= 0 ? "+" : "";
-
-      const breakdown = cycles
-        .map(c => {
-          const s = c.netPnlPct >= 0 ? "+" : "";
-          return `Cycle ${c.cycleNumber} (${c.symbol}, ${c.subRows.length} exit${c.subRows.length === 1 ? "" : "s"}): ${s}${c.netPnlPct.toFixed(2)}% in ${c.spanLabel}`;
-        })
-        .join(" · ");
-
       summaryEl.innerHTML = `
         <div class="summary-title">Overall Trade Summary (${cycles.length} Entry Cycle${cycles.length === 1 ? "" : "s"} · ${rowCount} Partial Exit Row${rowCount === 1 ? "" : "s"})</div>
-        <div class="summary-line">
-          Sum of Cycle %: <b class="${netClass}">${cSign}${m.sumCyclePct.toFixed(2)}%</b>
-          · Net P&amp;L: <b class="${netClass}">${nSign}${m.totalAmt.toFixed(2)}</b> (Capital-Weighted: <b>${(m.weightedReturnPct >= 0 ? "+" : "")}${m.weightedReturnPct.toFixed(2)}%</b>)
-          · Total Cycle Days: <b>${m.totalCycleDays.toFixed(1)}d</b>
-          · Pace: <b class="${mClass}">${dSign}${dailyCyclePace.toFixed(2)}%/day</b>
-          · Est. Monthly (30d): <b class="${mClass}">${mSign}${m.estMonthlyPct.toFixed(2)}%</b> (<b class="${mClass}">${mAmtSign}${m.estMonthlyAmt.toFixed(2)}/mo</b>)
-        </div>
-        <div class="summary-line" style="color:#8b949e; font-size:12px;">${breakdown}</div>
+        <div class="summary-line">Sum of Cycle %: <b class="${netClass}">${m.sumCyclePct >= 0 ? "+" : ""}${m.sumCyclePct.toFixed(2)}%</b> · Net P&amp;L: <b class="${netClass}">${m.totalAmt >= 0 ? "+" : ""}${m.totalAmt.toFixed(2)}</b> · Total Cycle Days: <b>${m.totalCycleDays.toFixed(1)}d</b> · Pace: <b class="${mClass}">${dailyCyclePace >= 0 ? "+" : ""}${dailyCyclePace.toFixed(2)}%/day</b> · Est. Monthly (30d): <b class="${mClass}">${m.estMonthlyPct >= 0 ? "+" : ""}${m.estMonthlyPct.toFixed(2)}%</b></div>
       `;
     }
 
-    function deleteSingleTrade(tradeId) {
-      tradeJournal = tradeJournal.filter(t => t.id !== tradeId);
-      saveJournalToStorage();
-      renderJournalDashboard();
-    }
-
-    function deleteCycleTrades(cycleId) {
-      tradeJournal = tradeJournal.filter(t => {
-        const key = t.cycleId ? String(t.cycleId) : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`;
-        return key !== cycleId;
-      });
-      expandedCycles.delete(cycleId);
-      saveJournalToStorage();
-      renderJournalDashboard();
-    }
+    function deleteSingleTrade(id) { tradeJournal = tradeJournal.filter(t => t.id !== id); saveJournalToStorage(); renderJournalDashboard(); }
+    function deleteCycleTrades(cycleId) { tradeJournal = tradeJournal.filter(t => (t.cycleId ? String(t.cycleId) : `${t.symbol || ""}__${t.side || ""}__${t.entryTime || t.id}`) !== cycleId); expandedCycles.delete(cycleId); saveJournalToStorage(); renderJournalDashboard(); }
 
     function renderJournalDashboard() {
       updateJournalBadge();
       const cycles = getFilteredJournalCycles();
       const totalCycles = cycles.length;
-      const totalExitRows = cycles.reduce((sum, c) => sum + c.subRows.length, 0);
       const wins = cycles.filter(c => c.pnlAmount > 0);
       const losses = cycles.filter(c => c.pnlAmount < 0);
       const winRate = totalCycles > 0 ? ((wins.length / totalCycles) * 100).toFixed(1) : "0.0";
-
       const m = computeCycleMetrics(cycles);
       const bestCycle = totalCycles > 0 ? Math.max(...cycles.map(c => c.pnlAmount)) : 0;
       const worstCycle = totalCycles > 0 ? Math.min(...cycles.map(c => c.pnlAmount)) : 0;
-
       const grossProfit = wins.reduce((sum, c) => sum + c.pnlAmount, 0);
       const grossLossAbs = Math.abs(losses.reduce((sum, c) => sum + c.pnlAmount, 0));
       const profitFactor = grossLossAbs > 0 ? (grossProfit / grossLossAbs).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
-
       const netClass = m.totalAmt >= 0 ? "pos" : "neg";
-      const netSign = m.totalAmt >= 0 ? "+" : "";
-      const mSign = m.estMonthlyPct >= 0 ? "+" : "";
-      const wSign = m.weightedReturnPct >= 0 ? "+" : "";
 
       document.getElementById("journalStatsGrid").innerHTML = `
-        <div class="stat-card">
-          <div class="stat-label">Entry Cycles</div>
-          <div class="stat-value">${totalCycles} <span style="font-size:12px; color:#8b949e; font-weight:400;">/ ${totalExitRows} exit rows</span></div>
-          <div class="stat-meta">${wins.length}W · ${losses.length}L · ${totalCycles - wins.length - losses.length}BE</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Cycle Win Rate</div>
-          <div class="stat-value ${Number(winRate) >= 50 ? "pos" : ""}">${winRate}%</div>
-          <div class="stat-meta">Profit Factor: ${profitFactor}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Net Realized P&amp;L</div>
-          <div class="stat-value ${netClass}">${netSign}${m.totalAmt.toFixed(2)}</div>
-          <div class="stat-meta">Weighted: <span class="${netClass}">${wSign}${m.weightedReturnPct.toFixed(2)}%</span> · Est. Monthly: <span class="${m.estMonthlyPct >= 0 ? "pos" : "neg"}">${mSign}${m.estMonthlyPct.toFixed(2)}%</span></div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Best / Worst Cycle</div>
-          <div class="stat-value" style="font-size:15px;">
-            <span class="pos">+${bestCycle.toFixed(2)}</span> / <span class="neg">${worstCycle.toFixed(2)}</span>
-          </div>
-          <div class="stat-meta">Click Cycle to expand partials</div>
-        </div>
+        <div class="stat-card"><div class="stat-label">Entry Cycles</div><div class="stat-value">${totalCycles}</div><div class="stat-meta">${wins.length}W · ${losses.length}L</div></div>
+        <div class="stat-card"><div class="stat-label">Cycle Win Rate</div><div class="stat-value ${Number(winRate) >= 50 ? "pos" : ""}">${winRate}%</div><div class="stat-meta">Profit Factor: ${profitFactor}</div></div>
+        <div class="stat-card"><div class="stat-label">Net Realized P&amp;L</div><div class="stat-value ${netClass}">${m.totalAmt >= 0 ? "+" : ""}${m.totalAmt.toFixed(2)}</div><div class="stat-meta">Est. Monthly: ${m.estMonthlyPct >= 0 ? "+" : ""}${m.estMonthlyPct.toFixed(2)}%</div></div>
+        <div class="stat-card"><div class="stat-label">Best / Worst Cycle</div><div class="stat-value" style="font-size:15px;"><span class="pos">+${bestCycle.toFixed(2)}</span> / <span class="neg">${worstCycle.toFixed(2)}</span></div><div class="stat-meta">Click Cycle to expand partials</div></div>
       `;
-
       renderOverallTradeSummary(cycles);
 
       const tbody = document.getElementById("journalTableBody");
       if (!cycles.length) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="13" class="empty-state">
-              ${tradeJournal.length
-                ? "No cycles match the selected filters. Click <b>Reset Filters</b> to view all saved trades."
-                : "No closed trades recorded yet. Open a <b>BUY</b> or <b>SELL</b> trade on the Replay Chart and click <b>Flatten</b> (or Exit Qty) to log it here."}
-            </td>
-          </tr>
-        `;
+        tbody.innerHTML = `<tr><td colspan="13" class="empty-state">${tradeJournal.length ? "No cycles match the selected filters." : "No closed trades recorded yet."}</td></tr>`;
         return;
       }
-
-      const htmlRows = [];
-      for (const c of cycles) {
+      tbody.innerHTML = cycles.flatMap(c => {
         const isExpanded = expandedCycles.has(c.cycleId);
-        const isPos = c.pnlAmount >= 0;
-        const cls = isPos ? "pos" : "neg";
-        const sign = isPos ? "+" : "";
-        const badgeClass = c.side === "LONG" ? "badge-long" : "badge-short";
-        const hasSubs = c.subRows.length > 1;
-        const toggleBtn = hasSubs
-          ? `<button class="toggle-cycle-btn" onclick="toggleCycleExpand('${c.cycleId}')" title="Show/hide partial exits">${isExpanded ? "▾" : "▸"}</button>`
-          : `<button class="toggle-cycle-btn" onclick="toggleCycleExpand('${c.cycleId}')" title="Show/hide exit row">${isExpanded ? "▾" : "▸"}</button>`;
-
-        htmlRows.push(`
-          <tr class="cycle-parent-row">
-            <td>${toggleBtn}<b>C${c.cycleNumber}</b> <span style="color:#8b949e;font-size:11px;">(${c.subRows.length})</span></td>
-            <td><b>${c.symbol}</b></td>
-            <td>${c.timeframe}</td>
-            <td><span class="${badgeClass}">${c.side}</span></td>
-            <td><b>${c.totalQty}</b></td>
-            <td>${c.avgEntry.toFixed(2)}</td>
-            <td>${c.avgExit.toFixed(2)}</td>
-            <td class="${cls}">${sign}${c.pnlAmount.toFixed(2)}</td>
-            <td class="${cls}">${sign}${c.netPnlPct.toFixed(2)}%</td>
-            <td><b>${c.spanLabel}</b></td>
-            <td>${c.entryTime}</td>
-            <td>${c.exitTime}</td>
-            <td><button class="del-row-btn" title="Delete entire cycle" onclick="deleteCycleTrades('${c.cycleId}')">✕</button></td>
-          </tr>
-        `);
-
-        c.subRows.forEach((r, rIdx) => {
-          const rPos = Number(r.pnlAmount) >= 0;
-          const rCls = rPos ? "pos" : "neg";
-          const rSign = rPos ? "+" : "";
-          htmlRows.push(`
-            <tr class="cycle-sub-row ${isExpanded ? "" : "collapsed"}">
-              <td style="padding-left:26px;"><span class="sub-pill">↳ Exit ${rIdx + 1}</span></td>
-              <td>${r.symbol}</td>
-              <td>${r.timeframe}</td>
-              <td>${r.side}</td>
-              <td>${r.qty}</td>
-              <td>${Number(r.entryPrice).toFixed(2)}</td>
-              <td>${Number(r.exitPrice).toFixed(2)}</td>
-              <td class="${rCls}">${rSign}${Number(r.pnlAmount).toFixed(2)}</td>
-              <td class="${rCls}">${rSign}${Number(r.pnlPct).toFixed(2)}%</td>
-              <td>${r.duration || "—"}</td>
-              <td>${r.entryTime || "—"}</td>
-              <td>${r.exitTime || "—"}</td>
-              <td><button class="del-row-btn" title="Delete partial exit row" onclick="deleteSingleTrade('${r.id}')">✕</button></td>
-            </tr>
-          `);
+        const cls = c.pnlAmount >= 0 ? "pos" : "neg";
+        const sign = c.pnlAmount >= 0 ? "+" : "";
+        const parent = `<tr class="cycle-parent-row"><td><button class="toggle-cycle-btn" onclick="toggleCycleExpand('${c.cycleId}')">${isExpanded ? "▾" : "▸"}</button><b>C${c.cycleNumber}</b></td><td><b>${c.symbol}</b></td><td>${c.timeframe}</td><td><span class="${c.side === "LONG" ? "badge-long" : "badge-short"}">${c.side}</span></td><td><b>${c.totalQty}</b></td><td>${c.avgEntry.toFixed(2)}</td><td>${c.avgExit.toFixed(2)}</td><td class="${cls}">${sign}${c.pnlAmount.toFixed(2)}</td><td class="${cls}">${sign}${c.netPnlPct.toFixed(2)}%</td><td><b>${c.spanLabel}</b></td><td>${c.entryTime}</td><td>${c.exitTime}</td><td><button class="del-row-btn" onclick="deleteCycleTrades('${c.cycleId}')">✕</button></td></tr>`;
+        const subs = c.subRows.map((r, i) => {
+          const rCls = Number(r.pnlAmount) >= 0 ? "pos" : "neg";
+          const rSign = Number(r.pnlAmount) >= 0 ? "+" : "";
+          return `<tr class="cycle-sub-row ${isExpanded ? "" : "collapsed"}"><td style="padding-left:26px;"><span class="sub-pill">↳ Exit ${i + 1}</span></td><td>${r.symbol}</td><td>${r.timeframe}</td><td>${r.side}</td><td>${r.qty}</td><td>${Number(r.entryPrice).toFixed(2)}</td><td>${Number(r.exitPrice).toFixed(2)}</td><td class="${rCls}">${rSign}${Number(r.pnlAmount).toFixed(2)}</td><td class="${rCls}">${rSign}${Number(r.pnlPct).toFixed(2)}%</td><td>${r.duration || "—"}</td><td>${r.entryTime || "—"}</td><td>${r.exitTime || "—"}</td><td><button class="del-row-btn" onclick="deleteSingleTrade('${r.id}')">✕</button></td></tr>`;
         });
-      }
-
-      tbody.innerHTML = htmlRows.join("");
+        return [parent, ...subs];
+      }).join("");
     }
 
     function exportJournalCsv() {
       const cycles = getFilteredJournalCycles();
       const rowsFlat = cycles.flatMap(c => c.subRows.map((r, i) => ({ cycle: c, row: r, exitIdx: i + 1 })));
-      if (!rowsFlat.length) {
-        alert("No trades to export for the current filter.");
-        return;
-      }
-      const headers = [
-        "CycleNo", "ExitNo", "Stock", "Timeframe", "Side", "ExitQty",
-        "EntryPrice", "ExitPrice", "ExitPnlAmount", "ExitPnlPct",
-        "CycleNetPnl", "CycleNetPct", "CycleSpan", "EntryTimeIST", "ExitTimeIST"
-      ];
-      const escapeCsv = val => {
-        const str = String(val ?? "");
-        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-      };
-      const rows = rowsFlat.map(({ cycle, row, exitIdx }) => [
-        cycle.cycleNumber,
-        exitIdx,
-        row.symbol,
-        row.timeframe,
-        row.side,
-        row.qty,
-        Number(row.entryPrice).toFixed(2),
-        Number(row.exitPrice).toFixed(2),
-        Number(row.pnlAmount).toFixed(2),
-        Number(row.pnlPct).toFixed(2),
-        cycle.pnlAmount.toFixed(2),
-        cycle.netPnlPct.toFixed(2),
-        cycle.spanLabel,
-        row.entryTime,
-        row.exitTime
-      ].map(escapeCsv).join(","));
-
-      const csvContent = [headers.join(","), ...rows].join("\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      if (!rowsFlat.length) { alert("No trades to export."); return; }
+      const headers = ["CycleNo","ExitNo","Stock","Timeframe","Side","ExitQty","EntryPrice","ExitPrice","ExitPnlAmount","ExitPnlPct","CycleNetPnl","CycleNetPct","CycleSpan","EntryTimeIST","ExitTimeIST"];
+      const rows = rowsFlat.map(({ cycle, row, exitIdx }) => [cycle.cycleNumber, exitIdx, row.symbol, row.timeframe, row.side, row.qty, Number(row.entryPrice).toFixed(2), Number(row.exitPrice).toFixed(2), Number(row.pnlAmount).toFixed(2), Number(row.pnlPct).toFixed(2), cycle.pnlAmount.toFixed(2), cycle.netPnlPct.toFixed(2), cycle.spanLabel, row.entryTime, row.exitTime].join(","));
+      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      const dateStamp = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.download = `tradeone-journal-${dateStamp}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const a = document.createElement("a");
+      a.href = url; a.download = `tradeone-journal-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
     }
 
     function clearJournalHistory() {
-      if (!tradeJournal.length) return;
-      const confirmed = confirm("Clear all saved trades from your browser journal? This cannot be undone.");
-      if (!confirmed) return;
-      tradeJournal = [];
-      expandedCycles.clear();
-      saveJournalToStorage();
-      renderJournalDashboard();
+      if (!tradeJournal.length || !confirm("Clear all saved trades?")) return;
+      tradeJournal = []; expandedCycles.clear(); saveJournalToStorage(); renderJournalDashboard();
     }
 
     function updateStatusBar() {
@@ -2434,54 +1979,50 @@
       if (!activeCandle) return;
       const chg = (activeCandle.close - activeCandle.open).toFixed(2);
       const cls = activeCandle.close >= activeCandle.open ? "pos" : "neg";
+      document.getElementById("hudOhlc").innerHTML = `O<b>${activeCandle.open}</b> H<b>${activeCandle.high}</b> L<b>${activeCandle.low}</b> C<b>${activeCandle.close}</b> <span class="${cls}">${chg >= 0 ? "+" : ""}${chg}</span>`;
+      const tradeCandle = getActiveTradeCandle() || activeCandle;
+      document.getElementById("btnBuy").textContent = `BUY @ ${tradeCandle.close.toFixed(2)}`;
+      document.getElementById("btnSell").textContent = `SELL @ ${tradeCandle.close.toFixed(2)}`;
 
-      document.getElementById("hudOhlc").innerHTML =
-        `O<b>${activeCandle.open}</b> H<b>${activeCandle.high}</b> L<b>${activeCandle.low}</b> C<b>${activeCandle.close}</b> <span class="${cls}">${chg >= 0 ? "+" : ""}${chg}</span>`;
-      document.getElementById("btnBuy").textContent = `BUY @ ${activeCandle.close.toFixed(2)}`;
-      document.getElementById("btnSell").textContent = `SELL @ ${activeCandle.close.toFixed(2)}`;
+      const pickVal = (arr, t) => arr.find(d => d.time === t)?.value ?? "—";
+      document.getElementById("valEma9").textContent = pickVal(fullEma9, activeCandle.time);
+      document.getElementById("valEma21").textContent = pickVal(fullEma21, activeCandle.time);
+      document.getElementById("valEma200").textContent = pickVal(fullEma200, activeCandle.time);
+      document.getElementById("valRsi").textContent = pickVal(fullRsi14, activeCandle.time);
+      document.getElementById("valRsiSma").textContent = pickVal(fullRsiSma, activeCandle.time);
 
-      const pickVal = arr => arr.find(d => d.time === activeCandle.time)?.value ?? "—";
-      document.getElementById("valEma9").textContent = pickVal(fullEma9);
-      document.getElementById("valEma21").textContent = pickVal(fullEma21);
-      document.getElementById("valEma200").textContent = pickVal(fullEma200);
-      document.getElementById("valRsi").textContent = pickVal(fullRsi14);
-      document.getElementById("valRsiSma").textContent = pickVal(fullRsiSma);
+      if (isSplitScreen && rightCandles.length && rightIndex > 0) {
+        const rc = rightCandles[rightIndex - 1];
+        const rChg = (rc.close - rc.open).toFixed(2);
+        const rCls = rc.close >= rc.open ? "pos" : "neg";
+        document.getElementById("hudOhlcRight").innerHTML = `O<b>${rc.open}</b> H<b>${rc.high}</b> L<b>${rc.low}</b> C<b>${rc.close}</b> <span class="${rCls}">${rChg >= 0 ? "+" : ""}${rChg}</span>`;
+        document.getElementById("valEma9Right").textContent = pickVal(rightEma9, rc.time);
+        document.getElementById("valEma21Right").textContent = pickVal(rightEma21, rc.time);
+        document.getElementById("valEma200Right").textContent = pickVal(rightEma200, rc.time);
+        document.getElementById("valRsiRight").textContent = pickVal(rightRsi14, rc.time);
+        document.getElementById("valRsiSmaRight").textContent = pickVal(rightRsiSma, rc.time);
+      }
 
       const tracker = document.getElementById("tradeTracker");
       let unreal = 0, posLabel = "Flat";
-
       if (position) {
-        const diffPerShare = position.side === "LONG"
-          ? (activeCandle.close - position.entry)
-          : (position.entry - activeCandle.close);
-        unreal = diffPerShare * position.qty;
-        const pctChg = ((diffPerShare / position.entry) * 100);
-        const barsHeld = Math.max(0, (currentIndex - 1) - position.entryIndex);
-        const elapsedText = formatDuration(activeCandle.time - position.entryTime);
+        const diff = position.side === "LONG" ? (tradeCandle.close - position.entry) : (position.entry - tradeCandle.close);
+        unreal = diff * position.qty;
+        const pct = (diff / position.entry) * 100;
         const isProfit = unreal >= 0;
-        const stateClass = isProfit ? "pos" : "neg";
         const sign = isProfit ? "+" : "";
-
         posLabel = `${position.side} ${position.qty} @ ${position.entry.toFixed(2)}`;
         tracker.style.display = "flex";
         tracker.className = `trade-tracker ${isProfit ? "profit" : "loss"}`;
-        tracker.innerHTML = `
-          <span><b>${position.side}</b></span>
-          <span class="${stateClass}">${sign}${unreal.toFixed(2)} (${sign}${pctChg.toFixed(2)}%)</span>
-          <span style="color:#c9d1d9;">⏱ ${elapsedText} (${barsHeld}b)</span>
-        `;
+        tracker.innerHTML = `<span><b>${position.side}</b></span><span class="${isProfit ? "pos" : "neg"}">${sign}${unreal.toFixed(2)} (${sign}${pct.toFixed(2)}%)</span><span style="color:#c9d1d9;">⏱ ${formatDuration(tradeCandle.time - position.entryTime)}</span>`;
       } else {
-        tracker.style.display = "none";
-        tracker.className = "trade-tracker";
-        tracker.innerHTML = "";
+        tracker.style.display = "none"; tracker.className = "trade-tracker"; tracker.innerHTML = "";
       }
 
       const totalPnl = realizedPnl + unreal;
-      document.getElementById("pnlDisplay").innerHTML =
-        `Pos: <b>${posLabel}</b> | P&amp;L: <span class="${totalPnl >= 0 ? "pos" : "neg"}">${totalPnl.toFixed(2)}</span>`;
-
-      const dt = formatBarTime(activeCandle.time);
-      document.getElementById("status").textContent = `Bar ${currentIndex}/${fullCandles.length} | ${dt} IST`;
+      document.getElementById("pnlDisplay").innerHTML = `Pos: <b>${posLabel}</b> | P&amp;L: <span class="${totalPnl >= 0 ? "pos" : "neg"}">${totalPnl.toFixed(2)}</span>`;
+      const focusLabel = isSplitScreen ? ` [${activePaneSide.toUpperCase()} focus]` : "";
+      document.getElementById("status").textContent = `Bar ${currentIndex}/${fullCandles.length} | ${formatBarTime(activeCandle.time)} IST${focusLabel}`;
       updateLiveTradePill();
     }
 
@@ -2489,6 +2030,11 @@
       priceChart.applyOptions({ width: priceContainer.clientWidth, height: priceContainer.clientHeight });
       volChart.applyOptions({ width: volContainer.clientWidth, height: volContainer.clientHeight });
       rsiChart.applyOptions({ width: rsiContainer.clientWidth, height: rsiContainer.clientHeight });
+      if (isSplitScreen) {
+        rightPriceChart.applyOptions({ width: rightPriceContainer.clientWidth, height: rightPriceContainer.clientHeight });
+        rightVolChart.applyOptions({ width: rightVolContainer.clientWidth, height: rightVolContainer.clientHeight });
+        rightRsiChart.applyOptions({ width: rightRsiContainer.clientWidth, height: rightRsiContainer.clientHeight });
+      }
       scheduleVolumeProfileDraw();
       renderRulerOverlay();
       updateLiveTradePill();
@@ -2499,19 +2045,14 @@
         if (isTargetCursorMode) { toggleTargetCursorMode(false); return; }
         if (isRulerMode || rulerAnchor) { toggleRulerMode(false); return; }
       }
-      if (e.key === "ArrowLeft" && document.activeElement.tagName !== "INPUT") {
-        stepBackward();
-      }
-      if (e.key === "ArrowRight" && document.activeElement.tagName !== "INPUT") {
-        stepForward();
-      }
+      if (e.key === "ArrowLeft" && document.activeElement.tagName !== "INPUT") stepBackward();
+      if (e.key === "ArrowRight" && document.activeElement.tagName !== "INPUT") stepForward();
     });
 
     window.addEventListener("resize", resizeAllCharts);
 
     updateJournalBadge();
     populateSuggestions();
-    renderWatchlist("ADANIENSOL");
     loadChartData();
   </script>
 </body>
