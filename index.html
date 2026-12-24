@@ -949,10 +949,16 @@
     }
 
     function setTimeframe(tf) {
+      const liveCandle = fullCandles.length && currentIndex > 0
+        ? fullCandles[Math.min(currentIndex - 1, fullCandles.length - 1)]
+        : null;
+      if (liveCandle) {
+        setSharedCutoffForTicker(currentTickerCode, liveCandle.time);
+      }
       saveCurrentReplayState();
       activeInterval = tf;
       document.querySelectorAll("#tfGroup .tf-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tf === tf));
-      loadChartData();
+      loadChartData({ preserveSavedState: true, syncFromSharedCutoff: Boolean(liveCandle) });
     }
 
     const baseChartOptions = {
@@ -1645,7 +1651,7 @@
       document.getElementById("pnlDisplay").innerHTML = 'Pos: <b>Flat</b> | P&amp;L: <span class="pos">0.00</span>';
     }
 
-    function applyCandlesToChart(candles, resolvedTicker, statusNote, { preserveSavedState = true } = {}) {
+    function applyCandlesToChart(candles, resolvedTicker, statusNote, { preserveSavedState = true, syncFromSharedCutoff = false } = {}) {
       fullCandles = candles;
       fullEma9 = calculateEMA(fullCandles, 9);
       fullEma21 = calculateEMA(fullCandles, 21);
@@ -1670,12 +1676,14 @@
         realizedPnl = Number(saved.realizedPnl) || 0;
 
         let targetIdx = Number(saved.currentIndex) || fullCandles.length;
-        const effectiveCutoff = sharedCutoff || saved.cutoffTime;
+        const effectiveCutoff = syncFromSharedCutoff
+          ? (sharedCutoff || saved.cutoffTime)
+          : (saved.cutoffTime || sharedCutoff);
         if (effectiveCutoff) {
           targetIdx = findIndexForCutoff(fullCandles, effectiveCutoff);
         }
         sliceToIndex(Math.max(1, Math.min(targetIdx, fullCandles.length)));
-        if (sharedCutoff) {
+        if (syncFromSharedCutoff && sharedCutoff) {
           focusChartAroundCutoff();
         } else if (saved.visibleRange) {
           priceChart.timeScale().setVisibleLogicalRange(saved.visibleRange);
@@ -1700,7 +1708,7 @@
       document.getElementById("status").textContent = statusNote;
     }
 
-    async function loadChartData({ preserveSavedState = true } = {}) {
+    async function loadChartData({ preserveSavedState = true, syncFromSharedCutoff = false } = {}) {
       if (preserveSavedState) {
         saveCurrentReplayState();
       }
@@ -1726,7 +1734,7 @@
           csvMatch.candles,
           resolvedTicker,
           `Loaded ${csvMatch.candles.length} bars for ${resolvedTicker} (${activeInterval.toUpperCase()}) from ${csvMatch.sourceLabel}`,
-          { preserveSavedState }
+          { preserveSavedState, syncFromSharedCutoff }
         );
         return;
       }
@@ -1748,7 +1756,7 @@
           candles,
           resolvedTicker,
           `Loaded ${candles.length} bars for ${data.symbol}${spanNote}`,
-          { preserveSavedState }
+          { preserveSavedState, syncFromSharedCutoff }
         );
       } catch (err) {
         clearChartState(resolvedTicker);
@@ -2064,7 +2072,6 @@
       return Number.isFinite(ms) ? ms : NaN;
     }
 
-    // Group partial exits into 1 parent cycle row + N sub-rows (never merges separate entries)
     function buildTradeCycles(trades) {
       const map = new Map();
       const order = [];
